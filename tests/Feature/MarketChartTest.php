@@ -27,6 +27,12 @@ test('passes verified EUR prices and opening times in UTC seconds to the chart',
         ->component('market/chart')
         ->where('selectedPair', 'BTCEUR')
         ->where('pairs', ['BTCEUR' => 'BTC/EUR', 'ETHEUR' => 'ETH/EUR'])
+        ->where('selectedTimeframe', '1h')
+        ->where('timeframes', [
+            ['value' => '5m', 'label' => '5 min'],
+            ['value' => '30m', 'label' => '30 min'],
+            ['value' => '1h', 'label' => '1 uur'],
+        ])
         ->where('latestTrade', ['price' => 80303.45, 'time' => 1764547245123])
         ->where('candles', [
             ['time' => 1764547200, 'open' => 80000.25, 'high' => 80500.50, 'low' => 79900.10, 'close' => 80300.75],
@@ -55,6 +61,57 @@ test('uses the Ethereum pair for both requests on the same chart page', function
             ['time' => 1764547200, 'open' => 2100.25, 'high' => 2125.50, 'low' => 2070.10, 'close' => 2105.75],
         ]));
     Http::assertSentCount(2);
+});
+
+test('loads the selected candle interval for the same Ethereum pair', function (string $timeframe, int $limit, int $openTime, int $closeTime, int $expectedOpenTime) {
+    Http::preventStrayRequests();
+    Http::fake([
+        "https://data-api.binance.vision/api/v3/klines?symbol=ETHEUR&interval={$timeframe}&limit={$limit}" => Http::response([
+            [$openTime, '2100.25', '2125.50', '2070.10', '2105.75', '1.25', $closeTime, '2600.00', 34, '0.75', '1550.00', '0'],
+        ]),
+        'https://data-api.binance.vision/api/v3/trades?symbol=ETHEUR&limit=1' => Http::response([
+            ['price' => '2106.12', 'time' => 1764550805123],
+        ]),
+    ]);
+
+    $response = $this->get(route('market.chart', ['pair' => 'ETHEUR', 'timeframe' => $timeframe]));
+
+    $response->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->component('market/chart')
+        ->where('selectedPair', 'ETHEUR')
+        ->where('selectedTimeframe', $timeframe)
+        ->where('latestTrade', ['price' => 2106.12, 'time' => 1764550805123])
+        ->where('candles', [
+            ['time' => $expectedOpenTime, 'open' => 2100.25, 'high' => 2125.50, 'low' => 2070.10, 'close' => 2105.75],
+        ]));
+    Http::assertSentCount(2);
+})->with([
+    'five minutes' => ['5m', 288, 1764547500000, 1764547799999, 1764547500],
+    'thirty minutes' => ['30m', 48, 1764549000000, 1764550799999, 1764549000],
+    'one hour' => ['1h', 24, 1764547200000, 1764550799999, 1764547200],
+]);
+
+test('rejects candles opened outside the selected timeframe boundary', function () {
+    Exceptions::fake();
+    Http::preventStrayRequests();
+    Http::fake([
+        'https://data-api.binance.vision/api/v3/klines?symbol=ETHEUR&interval=30m&limit=48' => Http::response([
+            [1764547500000, '2100.25', '2125.50', '2070.10', '2105.75', '1.25', 1764549299999, '2600.00', 34, '0.75', '1550.00', '0'],
+        ]),
+        'https://data-api.binance.vision/api/v3/trades?symbol=ETHEUR&limit=1' => Http::response([
+            ['price' => '2106.12', 'time' => 1764550805123],
+        ]),
+    ]);
+
+    $response = $this->get(route('market.chart', ['pair' => 'ETHEUR', 'timeframe' => '30m']));
+
+    $response->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->component('market/chart')
+        ->where('selectedPair', 'ETHEUR')
+        ->where('selectedTimeframe', '30m')
+        ->where('candles', [])
+        ->where('latestTrade', ['price' => 2106.12, 'time' => 1764550805123]));
+    Exceptions::assertReported(UnexpectedValueException::class);
 });
 
 test('retains the last trade when Binance returns invalid candles', function () {
@@ -115,4 +172,16 @@ test('rejects unsupported and malformed trading pairs before requesting data', f
 })->with([
     'unsupported symbol' => ['BTCUSDT'],
     'array instead of symbol' => [['ETHEUR']],
+]);
+
+test('rejects unsupported and malformed timeframes before requesting data', function (array|string $timeframe) {
+    Http::preventStrayRequests();
+    Http::fake([]);
+
+    $this->get(route('market.chart', ['timeframe' => $timeframe]))->assertNotFound();
+
+    Http::assertNothingSent();
+})->with([
+    'unsupported timeframe' => ['1m'],
+    'array instead of timeframe' => [['5m']],
 ]);

@@ -13,9 +13,14 @@ import { chart as marketChart } from '@/routes/market';
 type ChartProps = {
     pairs: Record<string, string>;
     selectedPair: string;
+    timeframes: { value: string; label: string }[];
+    selectedTimeframe: string;
     candles: CandlestickData<UTCTimestamp>[];
     latestTrade: { price: number; time: number } | null;
 };
+
+const chartOptionClassName =
+    'rounded-md px-3 py-2 text-sm font-semibold whitespace-nowrap text-[#d3e3f9] hover:underline aria-[current=page]:bg-[#a6ceff] aria-[current=page]:text-[#101927] data-loading:opacity-70';
 
 const euro = new Intl.NumberFormat('nl-NL', {
     style: 'currency',
@@ -37,6 +42,8 @@ const tradeDateTime = new Intl.DateTimeFormat('nl-NL', {
 export default function MarketChart({
     pairs,
     selectedPair,
+    timeframes,
+    selectedTimeframe,
     candles,
     latestTrade,
 }: ChartProps) {
@@ -135,7 +142,10 @@ export default function MarketChart({
                                 <Link
                                     key={symbol}
                                     href={marketChart({
-                                        query: { pair: symbol },
+                                        query: {
+                                            pair: symbol,
+                                            timeframe: selectedTimeframe,
+                                        },
                                     })}
                                     preserveScroll
                                     preserveState
@@ -144,7 +154,7 @@ export default function MarketChart({
                                             ? 'page'
                                             : undefined
                                     }
-                                    className="rounded-md px-3 py-2 text-sm font-semibold whitespace-nowrap text-[#d3e3f9] hover:underline aria-[current=page]:bg-[#a6ceff] aria-[current=page]:text-[#101927] data-loading:opacity-70"
+                                    className={chartOptionClassName}
                                 >
                                     {label}
                                 </Link>
@@ -157,7 +167,7 @@ export default function MarketChart({
                                 {pairLabel}
                             </h1>
                             <p className="mt-2 text-sm text-[#a9bbd1]">
-                                Uurcandles van Binance Spot · tijden in UTC
+                                Binance Spot · tijden in UTC
                             </p>
                         </div>
                         {latestTrade ? (
@@ -187,6 +197,28 @@ export default function MarketChart({
                     </div>
                 </header>
 
+                <nav
+                    aria-label="Tijdframe"
+                    className="mb-3 inline-flex gap-1 rounded-lg border border-[#2b3d54] bg-[#111a26] p-1"
+                >
+                    {timeframes.map(({ value, label }) => (
+                        <Link
+                            key={value}
+                            href={marketChart({
+                                query: { pair: selectedPair, timeframe: value },
+                            })}
+                            preserveScroll
+                            preserveState
+                            aria-current={
+                                value === selectedTimeframe ? 'page' : undefined
+                            }
+                            className={chartOptionClassName}
+                        >
+                            {label}
+                        </Link>
+                    ))}
+                </nav>
+
                 <section
                     aria-label={`${pairLabel}-koersgrafiek`}
                     className="overflow-hidden rounded-xl border border-[#2b3d54] bg-[#111a26]"
@@ -196,7 +228,7 @@ export default function MarketChart({
                             <div
                                 ref={chartContainer}
                                 role="img"
-                                aria-label="Candlestickgrafiek met openings- en slotkoersen, hoogste en laagste koers per uur"
+                                aria-label="Candlestickgrafiek met openings- en slotkoersen, hoogste en laagste koers"
                                 className="h-72 w-full sm:h-96"
                             />
                             <div className="border-t border-[#2b3d54] p-4 sm:p-5">
@@ -237,12 +269,15 @@ export default function MarketChart({
                     ) : (
                         <div className="p-5 sm:p-8">
                             <p role="status">
-                                Uurcandles van dit handelspaar zijn tijdelijk
-                                niet beschikbaar.
+                                Candles voor dit tijdframe zijn tijdelijk niet
+                                beschikbaar.
                             </p>
                             <Link
                                 href={marketChart({
-                                    query: { pair: selectedPair },
+                                    query: {
+                                        pair: selectedPair,
+                                        timeframe: selectedTimeframe,
+                                    },
                                 })}
                                 preserveScroll
                                 preserveState

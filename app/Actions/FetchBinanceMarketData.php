@@ -2,17 +2,19 @@
 
 namespace App\Actions;
 
+use App\MarketTimeframe;
 use Illuminate\Support\Facades\Http;
 use UnexpectedValueException;
 
 class FetchBinanceMarketData
 {
     /** @return list<array{int, string, string, string, string}> */
-    public function candles(string $symbol, int $limit = 3): array
+    public function candles(string $symbol, int $limit = 3, MarketTimeframe $timeframe = MarketTimeframe::OneHour): array
     {
+        $intervalMilliseconds = $timeframe->milliseconds();
         $candles = $this->get('klines', [
             'symbol' => $symbol,
-            'interval' => '1h',
+            'interval' => $timeframe->value,
             'limit' => $limit,
         ]);
 
@@ -32,7 +34,7 @@ class FetchBinanceMarketData
 
             [$openTime, $open, $high, $low, $close] = $candle;
 
-            if (! $this->isValidTimestamp($openTime) || $openTime <= $previousOpenTime || $openTime % 3_600_000 !== 0) {
+            if (! $this->isValidTimestamp($openTime) || $openTime <= $previousOpenTime || $openTime % $intervalMilliseconds !== 0) {
                 throw new UnexpectedValueException("Candle {$rowNumber} has an invalid opening time.");
             }
 
