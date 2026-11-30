@@ -1,6 +1,6 @@
 <?php
 
-use App\Actions\FetchBitcoinEuroCandles;
+use App\Actions\FetchBinanceMarketData;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Artisan;
@@ -9,9 +9,9 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-Artisan::command('market:binance-candles', function (FetchBitcoinEuroCandles $fetchCandles): int {
+Artisan::command('market:binance-candles', function (FetchBinanceMarketData $marketData): int {
     try {
-        $rows = $fetchCandles->handle();
+        $rows = $marketData->candles('BTCEUR');
     } catch (ConnectionException) {
         $this->error('Could not connect to Binance.');
 

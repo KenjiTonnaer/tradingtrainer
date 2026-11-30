@@ -1,11 +1,20 @@
 import { Head, Link } from '@inertiajs/react';
 import { CandlestickSeries, ColorType, createChart } from 'lightweight-charts';
-import type { CandlestickData, Time, UTCTimestamp } from 'lightweight-charts';
+import type {
+    CandlestickData,
+    IChartApi,
+    ISeriesApi,
+    Time,
+    UTCTimestamp,
+} from 'lightweight-charts';
 import { useEffect, useRef } from 'react';
 import { chart as marketChart } from '@/routes/market';
 
 type ChartProps = {
+    pairs: Record<string, string>;
+    selectedPair: string;
     candles: CandlestickData<UTCTimestamp>[];
+    latestTrade: { price: number; time: number } | null;
 };
 
 const euro = new Intl.NumberFormat('nl-NL', {
@@ -19,14 +28,31 @@ const utcDateTime = new Intl.DateTimeFormat('nl-NL', {
     timeZone: 'UTC',
 });
 
-export default function BitcoinEuroChart({ candles }: ChartProps) {
+const tradeDateTime = new Intl.DateTimeFormat('nl-NL', {
+    dateStyle: 'medium',
+    timeStyle: 'medium',
+    timeZone: 'UTC',
+});
+
+export default function MarketChart({
+    pairs,
+    selectedPair,
+    candles,
+    latestTrade,
+}: ChartProps) {
     const chartContainer = useRef<HTMLDivElement>(null);
+    const chartInstance = useRef<{
+        chart: IChartApi;
+        series: ISeriesApi<'Candlestick'>;
+    } | null>(null);
+    const pairLabel = pairs[selectedPair];
     const lastCandle = candles.at(-1);
+    const hasCandles = candles.length > 0;
 
     useEffect(() => {
         const container = chartContainer.current;
 
-        if (!container) {
+        if (!hasCandles || !container) {
             return;
         }
 
@@ -66,34 +92,103 @@ export default function BitcoinEuroChart({ candles }: ChartProps) {
             wickDownColor: '#ff8e93',
         });
 
-        series.setData(candles);
-        chart.timeScale().fitContent();
+        chartInstance.current = { chart, series };
 
-        return () => chart.remove();
+        return () => {
+            chartInstance.current = null;
+            chart.remove();
+        };
+    }, [hasCandles]);
+
+    useEffect(() => {
+        const instance = chartInstance.current;
+
+        if (instance) {
+            instance.series.setData(candles);
+
+            // Leave room for time labels near the edges of the chart.
+            instance.chart.timeScale().setVisibleLogicalRange({
+                from: -2,
+                to: candles.length,
+            });
+        }
     }, [candles]);
 
     return (
         <main className="min-h-screen bg-[#0b1119] text-[#eef4ff]">
-            <Head title="BTC/EUR-koersgrafiek" />
+            <Head title={`${pairLabel}-koersgrafiek`} />
             <div className="mx-auto max-w-5xl px-4 pt-6 pb-10 sm:px-8 sm:pt-10">
                 <header className="mb-6">
-                    <img
-                        src="/tradingtrainer-wordmark.png"
-                        alt="TradingTrainer"
-                        width={224}
-                        height={48}
-                        className="mb-4 h-12 w-56 rounded-md object-cover"
-                    />
-                    <h1 className="text-3xl font-semibold tracking-tight text-[#e9f2ff]">
-                        BTC/EUR
-                    </h1>
-                    <p className="mt-2 text-sm text-[#a9bbd1]">
-                        Uurcandles van Binance Spot · tijden in UTC
-                    </p>
+                    <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+                        <img
+                            src="/tradingtrainer-wordmark.png"
+                            alt="TradingTrainer"
+                            width={224}
+                            height={48}
+                            className="h-12 w-44 rounded-md object-cover sm:w-56"
+                        />
+                        <nav
+                            aria-label="Handelspaar"
+                            className="inline-flex gap-1 rounded-lg border border-[#2b3d54] bg-[#111a26] p-1"
+                        >
+                            {Object.entries(pairs).map(([symbol, label]) => (
+                                <Link
+                                    key={symbol}
+                                    href={marketChart({
+                                        query: { pair: symbol },
+                                    })}
+                                    preserveScroll
+                                    preserveState
+                                    aria-current={
+                                        symbol === selectedPair
+                                            ? 'page'
+                                            : undefined
+                                    }
+                                    className="rounded-md px-3 py-2 text-sm font-semibold whitespace-nowrap text-[#d3e3f9] hover:underline aria-[current=page]:bg-[#a6ceff] aria-[current=page]:text-[#101927] data-loading:opacity-70"
+                                >
+                                    {label}
+                                </Link>
+                            ))}
+                        </nav>
+                    </div>
+                    <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+                        <div>
+                            <h1 className="text-3xl font-semibold tracking-tight text-[#e9f2ff]">
+                                {pairLabel}
+                            </h1>
+                            <p className="mt-2 text-sm text-[#a9bbd1]">
+                                Uurcandles van Binance Spot · tijden in UTC
+                            </p>
+                        </div>
+                        {latestTrade ? (
+                            <dl>
+                                <dt className="text-sm text-[#a9bbd1]">
+                                    Laatste koers
+                                </dt>
+                                <dd className="text-xl font-semibold text-[#e9f2ff] tabular-nums">
+                                    {euro.format(latestTrade.price)}
+                                </dd>
+                                <dd className="text-xs text-[#a9bbd1]">
+                                    <time
+                                        dateTime={new Date(
+                                            latestTrade.time,
+                                        ).toISOString()}
+                                    >
+                                        {tradeDateTime.format(latestTrade.time)}{' '}
+                                        UTC
+                                    </time>
+                                </dd>
+                            </dl>
+                        ) : (
+                            <p role="status" className="text-sm text-[#a9bbd1]">
+                                Laatste koers tijdelijk niet beschikbaar.
+                            </p>
+                        )}
+                    </div>
                 </header>
 
                 <section
-                    aria-label="BTC/EUR-koersgrafiek"
+                    aria-label={`${pairLabel}-koersgrafiek`}
                     className="overflow-hidden rounded-xl border border-[#2b3d54] bg-[#111a26]"
                 >
                     {lastCandle ? (
@@ -142,10 +237,15 @@ export default function BitcoinEuroChart({ candles }: ChartProps) {
                     ) : (
                         <div className="p-5 sm:p-8">
                             <p role="status">
-                                Binance-koersdata is tijdelijk niet beschikbaar.
+                                Uurcandles van dit handelspaar zijn tijdelijk
+                                niet beschikbaar.
                             </p>
                             <Link
-                                href={marketChart()}
+                                href={marketChart({
+                                    query: { pair: selectedPair },
+                                })}
+                                preserveScroll
+                                preserveState
                                 className="mt-3 inline-block font-medium text-[#a6ceff] underline underline-offset-4"
                             >
                                 Opnieuw proberen
