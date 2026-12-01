@@ -30,7 +30,7 @@ yarn-error.log
 /.agents
 /.amp
 /.claude
-/.codex
+/.*/config.toml
 /.cursor
 /.factory
 /.grok
