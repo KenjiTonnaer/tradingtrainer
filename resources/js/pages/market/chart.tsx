@@ -1,5 +1,10 @@
 import { Head, Link } from '@inertiajs/react';
-import { CandlestickSeries, ColorType, createChart } from 'lightweight-charts';
+import {
+    CandlestickSeries,
+    ColorType,
+    createChart,
+    LineSeries,
+} from 'lightweight-charts';
 import type {
     CandlestickData,
     IChartApi,
@@ -7,7 +12,7 @@ import type {
     Time,
     UTCTimestamp,
 } from 'lightweight-charts';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { chart as marketChart } from '@/routes/market';
 
 type ChartProps = {
@@ -21,6 +26,11 @@ type ChartProps = {
 
 const chartOptionClassName =
     'rounded-md px-3 py-2 text-sm font-semibold whitespace-nowrap text-[#d3e3f9] hover:underline aria-[current=page]:bg-[#a6ceff] aria-[current=page]:text-[#101927] data-loading:opacity-70';
+
+const chartTypes = [
+    { value: 'candles', label: 'Candles' },
+    { value: 'line', label: 'Lijn' },
+] as const;
 
 const euro = new Intl.NumberFormat('nl-NL', {
     style: 'currency',
@@ -47,10 +57,13 @@ export default function MarketChart({
     candles,
     latestTrade,
 }: ChartProps) {
+    const [chartType, setChartType] =
+        useState<(typeof chartTypes)[number]['value']>('candles');
     const chartContainer = useRef<HTMLDivElement>(null);
     const chartInstance = useRef<{
         chart: IChartApi;
-        series: ISeriesApi<'Candlestick'>;
+        candlestickSeries: ISeriesApi<'Candlestick'>;
+        lineSeries: ISeriesApi<'Line'>;
     } | null>(null);
     const pairLabel = pairs[selectedPair];
     const lastCandle = candles.at(-1);
@@ -91,15 +104,20 @@ export default function MarketChart({
             },
         });
 
-        const series = chart.addSeries(CandlestickSeries, {
+        const candlestickSeries = chart.addSeries(CandlestickSeries, {
             upColor: '#67dcc0',
             downColor: '#ff8e93',
             borderVisible: false,
             wickUpColor: '#67dcc0',
             wickDownColor: '#ff8e93',
         });
+        const lineSeries = chart.addSeries(LineSeries, {
+            color: '#a6ceff',
+            lineWidth: 2,
+            visible: false,
+        });
 
-        chartInstance.current = { chart, series };
+        chartInstance.current = { chart, candlestickSeries, lineSeries };
 
         return () => {
             chartInstance.current = null;
@@ -111,7 +129,10 @@ export default function MarketChart({
         const instance = chartInstance.current;
 
         if (instance) {
-            instance.series.setData(candles);
+            instance.candlestickSeries.setData(candles);
+            instance.lineSeries.setData(
+                candles.map(({ time, close }) => ({ time, value: close })),
+            );
 
             // Leave room for time labels near the edges of the chart.
             instance.chart.timeScale().setVisibleLogicalRange({
@@ -121,10 +142,21 @@ export default function MarketChart({
         }
     }, [candles]);
 
+    useEffect(() => {
+        const instance = chartInstance.current;
+
+        if (hasCandles && instance) {
+            instance.candlestickSeries.applyOptions({
+                visible: chartType === 'candles',
+            });
+            instance.lineSeries.applyOptions({ visible: chartType === 'line' });
+        }
+    }, [chartType, hasCandles]);
+
     return (
         <main className="min-h-screen bg-[#0b1119] text-[#eef4ff]">
             <Head title={`${pairLabel}-koersgrafiek`} />
-            <div className="mx-auto max-w-5xl px-4 pt-6 pb-10 sm:px-8 sm:pt-10">
+            <div className="px-4 pt-6 pb-10 sm:px-8 sm:pt-10 lg:px-10">
                 <header className="mb-6">
                     <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                         <img
@@ -197,27 +229,51 @@ export default function MarketChart({
                     </div>
                 </header>
 
-                <nav
-                    aria-label="Tijdframe"
-                    className="mb-3 inline-flex gap-1 rounded-lg border border-[#2b3d54] bg-[#111a26] p-1"
-                >
-                    {timeframes.map(({ value, label }) => (
-                        <Link
-                            key={value}
-                            href={marketChart({
-                                query: { pair: selectedPair, timeframe: value },
-                            })}
-                            preserveScroll
-                            preserveState
-                            aria-current={
-                                value === selectedTimeframe ? 'page' : undefined
-                            }
-                            className={chartOptionClassName}
-                        >
-                            {label}
-                        </Link>
-                    ))}
-                </nav>
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <nav
+                        aria-label="Tijdframe"
+                        className="inline-flex gap-1 rounded-lg border border-[#2b3d54] bg-[#111a26] p-1"
+                    >
+                        {timeframes.map(({ value, label }) => (
+                            <Link
+                                key={value}
+                                href={marketChart({
+                                    query: {
+                                        pair: selectedPair,
+                                        timeframe: value,
+                                    },
+                                })}
+                                preserveScroll
+                                preserveState
+                                aria-current={
+                                    value === selectedTimeframe
+                                        ? 'page'
+                                        : undefined
+                                }
+                                className={chartOptionClassName}
+                            >
+                                {label}
+                            </Link>
+                        ))}
+                    </nav>
+                    <div
+                        role="group"
+                        aria-label="Grafiektype"
+                        className="inline-flex gap-1 rounded-lg border border-[#2b3d54] bg-[#111a26] p-1"
+                    >
+                        {chartTypes.map(({ value, label }) => (
+                            <button
+                                key={value}
+                                type="button"
+                                aria-pressed={chartType === value}
+                                onClick={() => setChartType(value)}
+                                className="cursor-pointer rounded-md px-3 py-2 text-sm font-semibold text-[#d3e3f9] hover:underline aria-pressed:bg-[#a6ceff] aria-pressed:text-[#101927]"
+                            >
+                                {label}
+                            </button>
+                        ))}
+                    </div>
+                </div>
 
                 <section
                     aria-label={`${pairLabel}-koersgrafiek`}
@@ -228,8 +284,12 @@ export default function MarketChart({
                             <div
                                 ref={chartContainer}
                                 role="img"
-                                aria-label="Candlestickgrafiek met openings- en slotkoersen, hoogste en laagste koers"
-                                className="h-72 w-full sm:h-96"
+                                aria-label={
+                                    chartType === 'candles'
+                                        ? 'Candlestickgrafiek met openings- en slotkoersen, hoogste en laagste koers'
+                                        : 'Lijngrafiek met slotkoersen'
+                                }
+                                className="h-72 w-full sm:h-[clamp(24rem,55vh,48rem)]"
                             />
                             <div className="border-t border-[#2b3d54] p-4 sm:p-5">
                                 <p className="text-sm text-[#a9bbd1]">
