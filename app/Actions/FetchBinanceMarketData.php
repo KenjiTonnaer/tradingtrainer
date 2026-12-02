@@ -11,12 +11,47 @@ class FetchBinanceMarketData
     /** @return list<array{int, string, string, string, string}> */
     public function candles(string $symbol, int $limit = 3, MarketTimeframe $timeframe = MarketTimeframe::OneHour): array
     {
-        $intervalMilliseconds = $timeframe->milliseconds();
-        $candles = $this->get('klines', [
+        return $this->fetchCandles($timeframe, [
             'symbol' => $symbol,
             'interval' => $timeframe->value,
             'limit' => $limit,
         ]);
+    }
+
+    /** @return list<array{int, string, string, string, string}> */
+    public function historicalCandles(string $symbol, MarketTimeframe $timeframe, int $startTime, int $endTime): array
+    {
+        $interval = $timeframe->milliseconds();
+        $limit = intdiv($endTime - $startTime, $interval);
+        $rows = $this->fetchCandles($timeframe, [
+            'symbol' => $symbol,
+            'interval' => $timeframe->value,
+            'limit' => $limit,
+            'startTime' => $startTime,
+            'endTime' => $endTime - 1,
+        ]);
+
+        if (count($rows) !== $limit) {
+            throw new UnexpectedValueException('Binance returned an incomplete historical period.');
+        }
+
+        foreach ($rows as $index => [$openTime]) {
+            if ($openTime !== $startTime + $index * $interval) {
+                throw new UnexpectedValueException('A historical candle does not match the requested period.');
+            }
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @param  array<string, int|string>  $query
+     * @return list<array{int, string, string, string, string}>
+     */
+    private function fetchCandles(MarketTimeframe $timeframe, array $query): array
+    {
+        $intervalMilliseconds = $timeframe->milliseconds();
+        $candles = $this->get('klines', $query);
 
         if (! is_array($candles) || $candles === []) {
             throw new UnexpectedValueException('Binance did not return a non-empty candle list.');

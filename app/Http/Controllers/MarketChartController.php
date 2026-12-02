@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\FetchBinanceMarketData;
 use App\MarketTimeframe;
+use DateTimeImmutable;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -19,6 +20,8 @@ class MarketChartController extends Controller
     ];
 
     private const int HISTORY_MILLISECONDS = 86_400_000;
+
+    private const string REPLAY_START = '2024-08-05T00:00:00+02:00';
 
     public function __invoke(Request $request, FetchBinanceMarketData $marketData): Response
     {
@@ -54,6 +57,31 @@ class MarketChartController extends Controller
         return response()->json(['candles' => $candles], $candles === [] ? 503 : 200);
     }
 
+    public function replayCandles(Request $request, FetchBinanceMarketData $marketData): JsonResponse
+    {
+        $symbol = $this->selectedPair($request);
+        $timeframe = $this->selectedTimeframe($request);
+        $startTime = (new DateTimeImmutable(self::REPLAY_START))->getTimestamp() * 1000;
+        $endTime = $startTime + self::HISTORY_MILLISECONDS;
+
+        try {
+            $rows = $marketData->historicalCandles($symbol, $timeframe, $startTime, $endTime);
+        } catch (ConnectionException|UnexpectedValueException $exception) {
+            report($exception);
+
+            return response()->json(['candles' => []], 503);
+        }
+
+        return response()->json([
+            'pair' => $symbol,
+            'timeframe' => $timeframe->value,
+            'startTime' => intdiv($startTime, 1000),
+            'endTime' => intdiv($endTime, 1000),
+            'intervalSeconds' => intdiv($timeframe->milliseconds(), 1000),
+            'candles' => $this->formatCandles($rows),
+        ]);
+    }
+
     /** @return list<array{time: int, open: float, high: float, low: float, close: float}> */
     private function fetchCandles(FetchBinanceMarketData $marketData, string $symbol, MarketTimeframe $timeframe): array
     {
@@ -67,6 +95,15 @@ class MarketChartController extends Controller
             return [];
         }
 
+        return $this->formatCandles($rows);
+    }
+
+    /**
+     * @param  list<array{int, string, string, string, string}>  $rows
+     * @return list<array{time: int, open: float, high: float, low: float, close: float}>
+     */
+    private function formatCandles(array $rows): array
+    {
         $candles = [];
 
         foreach ($rows as [$openTime, $open, $high, $low, $close]) {
