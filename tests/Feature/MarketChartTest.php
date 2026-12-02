@@ -10,6 +10,45 @@ beforeEach(function () {
     Inertia::disableSsr();
 });
 
+test('refreshes only the last trade for the requested trading pair', function () {
+    Http::preventStrayRequests();
+    Http::fake([
+        'https://data-api.binance.vision/api/v3/trades?symbol=ETHEUR&limit=1' => Http::response([
+            ['price' => '2106.12', 'time' => 1764547247654],
+        ]),
+    ]);
+
+    $response = $this->getJson(route('market.latest-trade', ['pair' => 'ETHEUR']));
+
+    $response->assertOk()->assertExactJson([
+        'trade' => ['price' => 2106.12, 'time' => 1764547247654],
+    ]);
+    Http::assertSentCount(1);
+});
+
+test('returns 503 when the last trade cannot be refreshed', function () {
+    Exceptions::fake();
+    Http::preventStrayRequests();
+    Http::fake([
+        'https://data-api.binance.vision/api/v3/trades?symbol=BTCEUR&limit=1' => Http::response([], 503),
+    ]);
+
+    $response = $this->getJson(route('market.latest-trade', ['pair' => 'BTCEUR']));
+
+    $response->assertServiceUnavailable()->assertExactJson(['trade' => null]);
+    Exceptions::assertReported(UnexpectedValueException::class);
+});
+
+test('returns 404 before fetching the last trade for an unsupported pair', function () {
+    Http::preventStrayRequests();
+    Http::fake([]);
+
+    $response = $this->getJson(route('market.latest-trade', ['pair' => 'BTCUSDT']));
+
+    $response->assertNotFound();
+    Http::assertNothingSent();
+});
+
 test('passes verified EUR prices and opening times in UTC seconds to the chart', function () {
     Http::preventStrayRequests();
     Http::fake([

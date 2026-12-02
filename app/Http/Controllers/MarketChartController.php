@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\FetchBinanceMarketData;
 use App\MarketTimeframe;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -21,9 +22,7 @@ class MarketChartController extends Controller
 
     public function __invoke(Request $request, FetchBinanceMarketData $marketData): Response
     {
-        $symbol = $request->query('pair', 'BTCEUR');
-
-        abort_unless(is_string($symbol) && isset(self::PAIRS[$symbol]), 404);
+        $symbol = $this->selectedPair($request);
 
         $timeframeValue = $request->query('timeframe', MarketTimeframe::OneHour->value);
         $timeframe = is_string($timeframeValue) ? MarketTimeframe::tryFrom($timeframeValue) : null;
@@ -38,14 +37,6 @@ class MarketChartController extends Controller
             report($exception);
 
             $rows = [];
-        }
-
-        try {
-            $latestTrade = $marketData->latestTrade($symbol);
-        } catch (ConnectionException|UnexpectedValueException $exception) {
-            report($exception);
-
-            $latestTrade = null;
         }
 
         $candles = [];
@@ -69,7 +60,35 @@ class MarketChartController extends Controller
             ], MarketTimeframe::cases()),
             'selectedTimeframe' => $timeframe->value,
             'candles' => $candles,
-            'latestTrade' => $latestTrade,
+            'latestTrade' => $this->fetchLatestTrade($marketData, $symbol),
         ]);
+    }
+
+    public function latestTrade(Request $request, FetchBinanceMarketData $marketData): JsonResponse
+    {
+        $trade = $this->fetchLatestTrade($marketData, $this->selectedPair($request));
+
+        return response()->json(['trade' => $trade], $trade === null ? 503 : 200);
+    }
+
+    private function selectedPair(Request $request): string
+    {
+        $symbol = $request->query('pair', 'BTCEUR');
+
+        abort_unless(is_string($symbol) && isset(self::PAIRS[$symbol]), 404);
+
+        return $symbol;
+    }
+
+    /** @return array{price: float, time: int}|null */
+    private function fetchLatestTrade(FetchBinanceMarketData $marketData, string $symbol): ?array
+    {
+        try {
+            return $marketData->latestTrade($symbol);
+        } catch (ConnectionException|UnexpectedValueException $exception) {
+            report($exception);
+
+            return null;
+        }
     }
 }

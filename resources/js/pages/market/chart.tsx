@@ -13,7 +13,12 @@ import type {
     UTCTimestamp,
 } from 'lightweight-charts';
 import { useEffect, useRef, useState } from 'react';
-import { chart as marketChart } from '@/routes/market';
+import {
+    chart as marketChart,
+    latestTrade as marketLatestTrade,
+} from '@/routes/market';
+
+type LatestTrade = { price: number; time: number };
 
 type ChartProps = {
     pairs: Record<string, string>;
@@ -21,7 +26,7 @@ type ChartProps = {
     timeframes: { value: string; label: string }[];
     selectedTimeframe: string;
     candles: CandlestickData<UTCTimestamp>[];
-    latestTrade: { price: number; time: number } | null;
+    latestTrade: LatestTrade | null;
 };
 
 const chartOptionClassName =
@@ -38,6 +43,7 @@ const zoomControls = [
 ] as const;
 
 const chartLeftPadding = 2;
+const quoteRefreshIntervalMs = 5_000;
 
 const euro = new Intl.NumberFormat('nl-NL', {
     style: 'currency',
@@ -55,6 +61,96 @@ const tradeDateTime = new Intl.DateTimeFormat('nl-NL', {
     timeStyle: 'medium',
     timeZone: 'UTC',
 });
+
+function MarketQuote({
+    pair,
+    initialTrade,
+}: {
+    pair: string;
+    initialTrade: LatestTrade | null;
+}) {
+    const [{ trade, isStale }, setQuote] = useState({
+        trade: initialTrade,
+        isStale: false,
+    });
+
+    useEffect(() => {
+        const request = new AbortController();
+        const url = marketLatestTrade.url({ query: { pair } });
+        let nextRefresh = window.setTimeout(
+            refreshTrade,
+            quoteRefreshIntervalMs,
+        );
+
+        async function refreshTrade() {
+            let latestTrade: LatestTrade | null = null;
+
+            try {
+                const response = await fetch(url, {
+                    cache: 'no-store',
+                    signal: request.signal,
+                });
+
+                if (response.ok) {
+                    const data = (await response.json()) as {
+                        trade: LatestTrade;
+                    };
+                    latestTrade = data.trade;
+                }
+            } catch {
+                // Keep the last known quote when the response cannot be read.
+            }
+
+            if (request.signal.aborted) {
+                return;
+            }
+
+            setQuote((previous) =>
+                latestTrade
+                    ? { trade: latestTrade, isStale: false }
+                    : { ...previous, isStale: true },
+            );
+            nextRefresh = window.setTimeout(
+                refreshTrade,
+                quoteRefreshIntervalMs,
+            );
+        }
+
+        return () => {
+            window.clearTimeout(nextRefresh);
+            request.abort();
+        };
+    }, [pair]);
+
+    if (!trade) {
+        return (
+            <p role="status" className="text-sm text-[#a9bbd1]">
+                Laatste koers tijdelijk niet beschikbaar.
+            </p>
+        );
+    }
+
+    return (
+        <div>
+            <dl>
+                <dt className="text-sm text-[#a9bbd1]">Laatste koers</dt>
+                <dd className="text-xl font-semibold text-[#e9f2ff] tabular-nums">
+                    {euro.format(trade.price)}
+                </dd>
+                <dd className="text-xs text-[#a9bbd1]">
+                    <time dateTime={new Date(trade.time).toISOString()}>
+                        {tradeDateTime.format(trade.time)} UTC
+                    </time>
+                </dd>
+            </dl>
+            {isStale && (
+                <p role="status" className="mt-1 text-xs text-[#ffc784]">
+                    Koers mogelijk verouderd.
+                </p>
+            )}
+        </div>
+    );
+}
 
 export default function MarketChart({
     pairs,
@@ -237,30 +333,16 @@ export default function MarketChart({
                                 Binance Spot · tijden in UTC
                             </p>
                         </div>
-                        {latestTrade ? (
-                            <dl>
-                                <dt className="text-sm text-[#a9bbd1]">
-                                    Laatste koers
-                                </dt>
-                                <dd className="text-xl font-semibold text-[#e9f2ff] tabular-nums">
-                                    {euro.format(latestTrade.price)}
-                                </dd>
-                                <dd className="text-xs text-[#a9bbd1]">
-                                    <time
-                                        dateTime={new Date(
-                                            latestTrade.time,
-                                        ).toISOString()}
-                                    >
-                                        {tradeDateTime.format(latestTrade.time)}{' '}
-                                        UTC
-                                    </time>
-                                </dd>
-                            </dl>
-                        ) : (
-                            <p role="status" className="text-sm text-[#a9bbd1]">
-                                Laatste koers tijdelijk niet beschikbaar.
-                            </p>
-                        )}
+                        <MarketQuote
+                            key={[
+                                selectedPair,
+                                selectedTimeframe,
+                                latestTrade?.time,
+                                latestTrade?.price,
+                            ].join(':')}
+                            pair={selectedPair}
+                            initialTrade={latestTrade}
+                        />
                     </div>
                 </header>
 
