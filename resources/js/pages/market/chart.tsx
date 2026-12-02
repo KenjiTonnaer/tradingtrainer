@@ -44,6 +44,7 @@ const zoomControls = [
 
 const chartLeftPadding = 2;
 const quoteRefreshIntervalMs = 5_000;
+const quoteTimeZone = 'Europe/Amsterdam';
 
 const euro = new Intl.NumberFormat('nl-NL', {
     style: 'currency',
@@ -59,7 +60,12 @@ const utcDateTime = new Intl.DateTimeFormat('nl-NL', {
 const tradeDateTime = new Intl.DateTimeFormat('nl-NL', {
     dateStyle: 'medium',
     timeStyle: 'medium',
-    timeZone: 'UTC',
+    timeZone: quoteTimeZone,
+});
+
+const quoteCheckTime = new Intl.DateTimeFormat('nl-NL', {
+    timeStyle: 'medium',
+    timeZone: quoteTimeZone,
 });
 
 function MarketQuote({
@@ -69,9 +75,14 @@ function MarketQuote({
     pair: string;
     initialTrade: LatestTrade | null;
 }) {
-    const [{ trade, isStale }, setQuote] = useState({
+    const [{ trade, isStale, checkedAt }, setQuote] = useState<{
+        trade: LatestTrade | null;
+        isStale: boolean;
+        checkedAt: number | null;
+    }>({
         trade: initialTrade,
         isStale: false,
+        checkedAt: null,
     });
 
     useEffect(() => {
@@ -105,9 +116,10 @@ function MarketQuote({
                 return;
             }
 
+            const checkedAt = Date.now();
             setQuote((previous) =>
                 latestTrade
-                    ? { trade: latestTrade, isStale: false }
+                    ? { trade: latestTrade, isStale: false, checkedAt }
                     : { ...previous, isStale: true },
             );
             nextRefresh = window.setTimeout(
@@ -138,10 +150,19 @@ function MarketQuote({
                     {euro.format(trade.price)}
                 </dd>
                 <dd className="text-xs text-[#a9bbd1]">
+                    Transactie{' '}
                     <time dateTime={new Date(trade.time).toISOString()}>
-                        {tradeDateTime.format(trade.time)} UTC
+                        {tradeDateTime.format(trade.time)}
                     </time>
                 </dd>
+                {checkedAt !== null && (
+                    <dd className="text-xs text-[#a9bbd1]">
+                        Gecontroleerd om{' '}
+                        <time dateTime={new Date(checkedAt).toISOString()}>
+                            {quoteCheckTime.format(checkedAt)}
+                        </time>
+                    </dd>
+                )}
             </dl>
             {isStale && (
                 <p role="status" className="mt-1 text-xs text-[#ffc784]">
@@ -330,7 +351,7 @@ export default function MarketChart({
                                 {pairLabel}
                             </h1>
                             <p className="mt-2 text-sm text-[#a9bbd1]">
-                                Binance Spot · tijden in UTC
+                                Binance Spot · grafiektijden in UTC
                             </p>
                         </div>
                         <MarketQuote
