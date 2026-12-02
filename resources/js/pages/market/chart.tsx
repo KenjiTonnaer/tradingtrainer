@@ -44,29 +44,53 @@ const zoomControls = [
 
 const chartLeftPadding = 2;
 const quoteRefreshIntervalMs = 5_000;
-const quoteTimeZone = 'Europe/Amsterdam';
+const marketTimeZone = 'Europe/Amsterdam';
 
 const euro = new Intl.NumberFormat('nl-NL', {
     style: 'currency',
     currency: 'EUR',
 });
 
-const utcDateTime = new Intl.DateTimeFormat('nl-NL', {
+const candleDateTime = new Intl.DateTimeFormat('nl-NL', {
     dateStyle: 'medium',
     timeStyle: 'short',
-    timeZone: 'UTC',
+    timeZone: marketTimeZone,
+});
+
+const chartTickTime = new Intl.DateTimeFormat('nl-NL', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+    timeZone: marketTimeZone,
+});
+
+const chartTickDate = new Intl.DateTimeFormat('nl-NL', {
+    day: 'numeric',
+    month: 'short',
+    timeZone: marketTimeZone,
 });
 
 const tradeDateTime = new Intl.DateTimeFormat('nl-NL', {
     dateStyle: 'medium',
     timeStyle: 'medium',
-    timeZone: quoteTimeZone,
+    timeZone: marketTimeZone,
 });
 
 const quoteCheckTime = new Intl.DateTimeFormat('nl-NL', {
     timeStyle: 'medium',
-    timeZone: quoteTimeZone,
+    timeZone: marketTimeZone,
 });
+
+function formatChartTick(time: Time): string | null {
+    if (typeof time !== 'number') {
+        return null;
+    }
+
+    const timestamp = time * 1000;
+    const label = chartTickTime.format(timestamp);
+
+    return label === '00:00' ? chartTickDate.format(timestamp) : label;
+}
 
 function MarketQuote({
     pair,
@@ -216,13 +240,14 @@ export default function MarketChart({
                 timeVisible: true,
                 secondsVisible: false,
                 borderColor: '#2b3d54',
+                tickMarkFormatter: formatChartTick,
             },
             localization: {
                 locale: 'nl-NL',
                 priceFormatter: (price: number) => euro.format(price),
                 timeFormatter: (time: Time) =>
                     typeof time === 'number'
-                        ? utcDateTime.format(time * 1000)
+                        ? candleDateTime.format(time * 1000)
                         : '',
             },
         });
@@ -351,7 +376,7 @@ export default function MarketChart({
                                 {pairLabel}
                             </h1>
                             <p className="mt-2 text-sm text-[#a9bbd1]">
-                                Binance Spot · grafiektijden in UTC
+                                Binance Spot · Nederlandse tijd
                             </p>
                         </div>
                         <MarketQuote
@@ -460,10 +485,9 @@ export default function MarketChart({
                                         ).toISOString()}
                                         className="text-[#a6ceff]"
                                     >
-                                        {utcDateTime.format(
+                                        {candleDateTime.format(
                                             lastCandle.time * 1000,
-                                        )}{' '}
-                                        UTC
+                                        )}
                                     </time>
                                 </p>
                                 <dl className="mt-3 grid grid-cols-2 gap-3 text-sm tabular-nums sm:grid-cols-4">
