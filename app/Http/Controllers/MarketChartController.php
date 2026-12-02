@@ -24,11 +24,39 @@ class MarketChartController extends Controller
     {
         $symbol = $this->selectedPair($request);
 
-        $timeframeValue = $request->query('timeframe', MarketTimeframe::OneHour->value);
-        $timeframe = is_string($timeframeValue) ? MarketTimeframe::tryFrom($timeframeValue) : null;
+        $timeframe = $this->selectedTimeframe($request);
 
-        abort_if($timeframe === null, 404);
+        return Inertia::render('market/chart', [
+            'pairs' => self::PAIRS,
+            'selectedPair' => $symbol,
+            'timeframes' => array_map(fn (MarketTimeframe $option): array => [
+                'value' => $option->value,
+                'label' => $option->label(),
+            ], MarketTimeframe::cases()),
+            'selectedTimeframe' => $timeframe->value,
+            'candleIntervalMilliseconds' => $timeframe->milliseconds(),
+            'candles' => $this->fetchCandles($marketData, $symbol, $timeframe),
+            'latestTrade' => $this->fetchLatestTrade($marketData, $symbol),
+        ]);
+    }
 
+    public function latestTrade(Request $request, FetchBinanceMarketData $marketData): JsonResponse
+    {
+        $trade = $this->fetchLatestTrade($marketData, $this->selectedPair($request));
+
+        return response()->json(['trade' => $trade], $trade === null ? 503 : 200);
+    }
+
+    public function candles(Request $request, FetchBinanceMarketData $marketData): JsonResponse
+    {
+        $candles = $this->fetchCandles($marketData, $this->selectedPair($request), $this->selectedTimeframe($request));
+
+        return response()->json(['candles' => $candles], $candles === [] ? 503 : 200);
+    }
+
+    /** @return list<array{time: int, open: float, high: float, low: float, close: float}> */
+    private function fetchCandles(FetchBinanceMarketData $marketData, string $symbol, MarketTimeframe $timeframe): array
+    {
         $limit = intdiv(self::HISTORY_MILLISECONDS, $timeframe->milliseconds());
 
         try {
@@ -36,7 +64,7 @@ class MarketChartController extends Controller
         } catch (ConnectionException|UnexpectedValueException $exception) {
             report($exception);
 
-            $rows = [];
+            return [];
         }
 
         $candles = [];
@@ -51,24 +79,7 @@ class MarketChartController extends Controller
             ];
         }
 
-        return Inertia::render('market/chart', [
-            'pairs' => self::PAIRS,
-            'selectedPair' => $symbol,
-            'timeframes' => array_map(fn (MarketTimeframe $option): array => [
-                'value' => $option->value,
-                'label' => $option->label(),
-            ], MarketTimeframe::cases()),
-            'selectedTimeframe' => $timeframe->value,
-            'candles' => $candles,
-            'latestTrade' => $this->fetchLatestTrade($marketData, $symbol),
-        ]);
-    }
-
-    public function latestTrade(Request $request, FetchBinanceMarketData $marketData): JsonResponse
-    {
-        $trade = $this->fetchLatestTrade($marketData, $this->selectedPair($request));
-
-        return response()->json(['trade' => $trade], $trade === null ? 503 : 200);
+        return $candles;
     }
 
     private function selectedPair(Request $request): string
@@ -78,6 +89,16 @@ class MarketChartController extends Controller
         abort_unless(is_string($symbol) && isset(self::PAIRS[$symbol]), 404);
 
         return $symbol;
+    }
+
+    private function selectedTimeframe(Request $request): MarketTimeframe
+    {
+        $value = $request->query('timeframe', MarketTimeframe::OneHour->value);
+        $timeframe = is_string($value) ? MarketTimeframe::tryFrom($value) : null;
+
+        abort_if($timeframe === null, 404);
+
+        return $timeframe;
     }
 
     /** @return array{price: float, time: int}|null */

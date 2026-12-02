@@ -49,6 +49,47 @@ test('returns 404 before fetching the last trade for an unsupported pair', funct
     Http::assertNothingSent();
 });
 
+test('refreshes only candles for the selected pair and timeframe', function () {
+    Http::preventStrayRequests();
+    Http::fake([
+        'https://data-api.binance.vision/api/v3/klines?symbol=ETHEUR&interval=5m&limit=288' => Http::response([
+            [1764547200000, '2100.25', '2125.50', '2070.10', '2105.75', '1.25', 1764547499999, '2600.00', 34, '0.75', '1550.00', '0'],
+            [1764547500000, '2105.75', '2120.50', '2090.10', '2106.12', '1.25', 1764547799999, '2600.00', 34, '0.75', '1550.00', '0'],
+        ]),
+    ]);
+
+    $response = $this->getJson(route('market.candles', ['pair' => 'ETHEUR', 'timeframe' => '5m']));
+
+    $response->assertOk()->assertExactJson(['candles' => [
+        ['time' => 1764547200, 'open' => 2100.25, 'high' => 2125.50, 'low' => 2070.10, 'close' => 2105.75],
+        ['time' => 1764547500, 'open' => 2105.75, 'high' => 2120.50, 'low' => 2090.10, 'close' => 2106.12],
+    ]]);
+    Http::assertSentCount(1);
+});
+
+test('returns 503 when candles cannot be refreshed', function () {
+    Exceptions::fake();
+    Http::preventStrayRequests();
+    Http::fake([
+        'https://data-api.binance.vision/api/v3/klines?symbol=BTCEUR&interval=1h&limit=24' => Http::response([], 503),
+    ]);
+
+    $response = $this->getJson(route('market.candles', ['pair' => 'BTCEUR', 'timeframe' => '1h']));
+
+    $response->assertServiceUnavailable()->assertExactJson(['candles' => []]);
+    Exceptions::assertReported(UnexpectedValueException::class);
+});
+
+test('returns 404 before refreshing candles for an unsupported timeframe', function () {
+    Http::preventStrayRequests();
+    Http::fake([]);
+
+    $response = $this->getJson(route('market.candles', ['timeframe' => '1m']));
+
+    $response->assertNotFound();
+    Http::assertNothingSent();
+});
+
 test('passes verified EUR prices and opening times in UTC seconds to the chart', function () {
     Http::preventStrayRequests();
     Http::fake([
@@ -67,6 +108,7 @@ test('passes verified EUR prices and opening times in UTC seconds to the chart',
         ->where('selectedPair', 'BTCEUR')
         ->where('pairs', ['BTCEUR' => 'BTC/EUR', 'ETHEUR' => 'ETH/EUR'])
         ->where('selectedTimeframe', '1h')
+        ->where('candleIntervalMilliseconds', 3600000)
         ->where('timeframes', [
             ['value' => '5m', 'label' => '5 min'],
             ['value' => '30m', 'label' => '30 min'],

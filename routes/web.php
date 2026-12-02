@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Route;
 Route::inertia('/', 'welcome')->name('home');
 Route::get('/grafiek', MarketChartController::class)->name('market.chart');
 Route::get('/grafiek/koers', [MarketChartController::class, 'latestTrade'])->name('market.latest-trade');
+Route::get('/grafiek/candles', [MarketChartController::class, 'candles'])->name('market.candles');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('dashboard', 'dashboard')->name('dashboard');

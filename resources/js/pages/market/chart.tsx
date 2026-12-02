@@ -8,11 +8,13 @@ import {
 import type {
     CandlestickData,
     IChartApi,
+    IRange,
     ISeriesApi,
     Time,
     UTCTimestamp,
 } from 'lightweight-charts';
 import { useEffect, useRef, useState } from 'react';
+import { useLiveCandles } from '@/hooks/use-live-candles';
 import {
     chart as marketChart,
     latestTrade as marketLatestTrade,
@@ -25,6 +27,7 @@ type ChartProps = {
     selectedPair: string;
     timeframes: { value: string; label: string }[];
     selectedTimeframe: string;
+    candleIntervalMilliseconds: number;
     candles: CandlestickData<UTCTimestamp>[];
     latestTrade: LatestTrade | null;
 };
@@ -90,6 +93,34 @@ function formatChartTick(time: Time): string | null {
     const label = chartTickTime.format(timestamp);
 
     return label === '00:00' ? chartTickDate.format(timestamp) : label;
+}
+
+function rangeAfterCandleRefresh(
+    range: IRange<number>,
+    previousCandles: ChartProps['candles'],
+    candles: ChartProps['candles'],
+): IRange<number> {
+    const previousLastIndex = previousCandles.length - 1;
+
+    if (range.to >= previousLastIndex) {
+        const shift = candles.length - previousCandles.length;
+
+        return { from: range.from + shift, to: range.to + shift };
+    }
+
+    const previousLastTime = previousCandles.at(-1)?.time;
+    const indexOfPreviousLast = candles.findIndex(
+        (candle) => candle.time === previousLastTime,
+    );
+    const from =
+        indexOfPreviousLast === -1
+            ? -chartLeftPadding
+            : Math.max(
+                  -chartLeftPadding,
+                  range.from + indexOfPreviousLast - previousLastIndex,
+              );
+
+    return { from, to: from + (range.to - range.from) };
 }
 
 function MarketQuote({
@@ -202,7 +233,8 @@ export default function MarketChart({
     selectedPair,
     timeframes,
     selectedTimeframe,
-    candles,
+    candleIntervalMilliseconds,
+    candles: initialCandles,
     latestTrade,
 }: ChartProps) {
     const [chartType, setChartType] =
@@ -212,7 +244,17 @@ export default function MarketChart({
         chart: IChartApi;
         candlestickSeries: ISeriesApi<'Candlestick'>;
         lineSeries: ISeriesApi<'Line'>;
+        data: {
+            source: ChartProps['candles'];
+            candles: ChartProps['candles'];
+        } | null;
     } | null>(null);
+    const { candles, isStale: candlesAreStale } = useLiveCandles({
+        pair: selectedPair,
+        timeframe: selectedTimeframe,
+        intervalMilliseconds: candleIntervalMilliseconds,
+        initialCandles,
+    });
     const pairLabel = pairs[selectedPair];
     const lastCandle = candles.at(-1);
     const hasCandles = candles.length > 0;
@@ -265,7 +307,12 @@ export default function MarketChart({
             visible: false,
         });
 
-        chartInstance.current = { chart, candlestickSeries, lineSeries };
+        chartInstance.current = {
+            chart,
+            candlestickSeries,
+            lineSeries,
+            data: null,
+        };
 
         return () => {
             chartInstance.current = null;
@@ -277,18 +324,26 @@ export default function MarketChart({
         const instance = chartInstance.current;
 
         if (instance) {
+            const timeScale = instance.chart.timeScale();
+            const range = timeScale.getVisibleLogicalRange();
+            const previousCandles =
+                instance.data?.source === initialCandles
+                    ? instance.data.candles
+                    : null;
+
             instance.candlestickSeries.setData(candles);
             instance.lineSeries.setData(
                 candles.map(({ time, close }) => ({ time, value: close })),
             );
 
-            // Leave room for time labels near the edges of the chart.
-            instance.chart.timeScale().setVisibleLogicalRange({
-                from: -chartLeftPadding,
-                to: candles.length,
-            });
+            timeScale.setVisibleLogicalRange(
+                previousCandles && range
+                    ? rangeAfterCandleRefresh(range, previousCandles, candles)
+                    : { from: -chartLeftPadding, to: candles.length },
+            );
+            instance.data = { source: initialCandles, candles };
         }
-    }, [candles]);
+    }, [candles, initialCandles]);
 
     useEffect(() => {
         const instance = chartInstance.current;
@@ -490,6 +545,14 @@ export default function MarketChart({
                                         )}
                                     </time>
                                 </p>
+                                {candlesAreStale && (
+                                    <p
+                                        role="status"
+                                        className="mt-1 text-xs text-[#ffc784]"
+                                    >
+                                        Candles mogelijk verouderd.
+                                    </p>
+                                )}
                                 <dl className="mt-3 grid grid-cols-2 gap-3 text-sm tabular-nums sm:grid-cols-4">
                                     <div>
                                         <dt className="text-[#a9bbd1]">Open</dt>
