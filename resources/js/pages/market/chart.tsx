@@ -32,6 +32,13 @@ const chartTypes = [
     { value: 'line', label: 'Lijn' },
 ] as const;
 
+const zoomControls = [
+    { label: 'Uit −', accessibleLabel: 'Uitzoomen', factor: 1.25 },
+    { label: 'In +', accessibleLabel: 'Inzoomen', factor: 0.8 },
+] as const;
+
+const chartLeftPadding = 2;
+
 const euro = new Intl.NumberFormat('nl-NL', {
     style: 'currency',
     currency: 'EUR',
@@ -92,7 +99,6 @@ export default function MarketChart({
                 timeVisible: true,
                 secondsVisible: false,
                 borderColor: '#2b3d54',
-                maxBarSpacing: 64,
             },
             localization: {
                 locale: 'nl-NL',
@@ -136,7 +142,7 @@ export default function MarketChart({
 
             // Leave room for time labels near the edges of the chart.
             instance.chart.timeScale().setVisibleLogicalRange({
-                from: -2,
+                from: -chartLeftPadding,
                 to: candles.length,
             });
         }
@@ -152,6 +158,35 @@ export default function MarketChart({
             instance.lineSeries.applyOptions({ visible: chartType === 'line' });
         }
     }, [chartType, hasCandles]);
+
+    function changeZoom(factor: number) {
+        const timeScale = chartInstance.current?.chart.timeScale();
+        const range = timeScale?.getVisibleLogicalRange();
+
+        if (!timeScale || !range) {
+            return;
+        }
+
+        const first = -chartLeftPadding;
+        const last = candles.length;
+        const currentWidth = range.to - range.from;
+        const width = Math.min(
+            last - first,
+            Math.max(2, currentWidth * factor),
+        );
+
+        if (factor < 1 ? width >= currentWidth : width <= currentWidth) {
+            return;
+        }
+
+        const center = (range.from + range.to) / 2;
+        const from = Math.max(
+            first,
+            Math.min(last - width, center - width / 2),
+        );
+
+        timeScale.setVisibleLogicalRange({ from, to: from + width });
+    }
 
     return (
         <main className="min-h-screen bg-[#0b1119] text-[#eef4ff]">
@@ -256,22 +291,44 @@ export default function MarketChart({
                             </Link>
                         ))}
                     </nav>
-                    <div
-                        role="group"
-                        aria-label="Grafiektype"
-                        className="inline-flex gap-1 rounded-lg border border-[#2b3d54] bg-[#111a26] p-1"
-                    >
-                        {chartTypes.map(({ value, label }) => (
-                            <button
-                                key={value}
-                                type="button"
-                                aria-pressed={chartType === value}
-                                onClick={() => setChartType(value)}
-                                className="cursor-pointer rounded-md px-3 py-2 text-sm font-semibold text-[#d3e3f9] hover:underline aria-pressed:bg-[#a6ceff] aria-pressed:text-[#101927]"
-                            >
-                                {label}
-                            </button>
-                        ))}
+                    <div className="flex flex-wrap items-center gap-2">
+                        <div
+                            role="group"
+                            aria-label="Grafiektype"
+                            className="inline-flex gap-1 rounded-lg border border-[#2b3d54] bg-[#111a26] p-1"
+                        >
+                            {chartTypes.map(({ value, label }) => (
+                                <button
+                                    key={value}
+                                    type="button"
+                                    aria-pressed={chartType === value}
+                                    onClick={() => setChartType(value)}
+                                    className="cursor-pointer rounded-md px-3 py-2 text-sm font-semibold text-[#d3e3f9] hover:underline aria-pressed:bg-[#a6ceff] aria-pressed:text-[#101927]"
+                                >
+                                    {label}
+                                </button>
+                            ))}
+                        </div>
+                        <div
+                            role="group"
+                            aria-label="Zoomen"
+                            className="inline-flex gap-1 rounded-lg border border-[#2b3d54] bg-[#111a26] p-1"
+                        >
+                            {zoomControls.map(
+                                ({ label, accessibleLabel, factor }) => (
+                                    <button
+                                        key={accessibleLabel}
+                                        type="button"
+                                        aria-label={accessibleLabel}
+                                        disabled={candles.length < 2}
+                                        onClick={() => changeZoom(factor)}
+                                        className="cursor-pointer rounded-md px-3 py-2 text-sm font-semibold whitespace-nowrap text-[#d3e3f9] hover:underline disabled:cursor-not-allowed disabled:no-underline disabled:opacity-50"
+                                    >
+                                        {label}
+                                    </button>
+                                ),
+                            )}
+                        </div>
                     </div>
                 </div>
 
