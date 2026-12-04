@@ -15,7 +15,8 @@ import type {
 } from 'lightweight-charts';
 import { useEffect, useRef, useState } from 'react';
 import { useLiveCandles } from '@/hooks/use-live-candles';
-import { replaySpeeds, useMarketReplay } from '@/hooks/use-market-replay';
+import { useMarketReplay } from '@/hooks/use-market-replay';
+import { replaySpeeds, toClosingPrices } from '@/lib/market-chart';
 import { home } from '@/routes';
 import {
     history as marketHistory,
@@ -335,8 +336,6 @@ function MarketChartView({
     latestTrade,
     isReplay,
 }: ChartProps) {
-    const [chartType, setChartType] =
-        useState<(typeof chartTypes)[number]['value']>('candles');
     const chartContainer = useRef<HTMLDivElement>(null);
     const chartInstance = useRef<{
         chart: IChartApi;
@@ -358,6 +357,7 @@ function MarketChartView({
         pair: selectedPair,
         timeframe: selectedTimeframe,
     });
+    const { chartType, setChartType } = replay;
     const chartPage = isReplay ? marketHistory : marketTrading;
     const pageTitle = isReplay ? 'Historische data' : 'Handelen';
     const selectedMarket = { pair: selectedPair, timeframe: selectedTimeframe };
@@ -439,9 +439,7 @@ function MarketChartView({
                     : null;
 
             instance.candlestickSeries.setData(candles);
-            instance.lineSeries.setData(
-                candles.map(({ time, close }) => ({ time, value: close })),
-            );
+            instance.lineSeries.setData(toClosingPrices(candles));
 
             timeScale.setVisibleLogicalRange(
                 previousCandles && range

@@ -1,21 +1,20 @@
-import type { CandlestickData, UTCTimestamp } from 'lightweight-charts';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useReducer, useState } from 'react';
+import {
+    getReplayFrame,
+    getReplayTickDelay,
+    initialMarketChartState,
+    updateMarketChart,
+} from '@/lib/market-chart';
+import type {
+    MarketChartType,
+    ReplayPeriod,
+    ReplaySpeed,
+} from '@/lib/market-chart';
 import { replayCandles } from '@/routes/market';
-
-type Candle = CandlestickData<UTCTimestamp>;
-
-type ReplayPeriod = {
-    startTime: number;
-    endTime: number;
-    intervalSeconds: number;
-    candles: Candle[];
-};
 
 type ReplayRequest =
     | { status: 'loading' | 'failed'; period: null }
     | { status: 'ready'; period: ReplayPeriod };
-
-export const replaySpeeds = [1, 5] as const;
 
 export function useMarketReplay({
     enabled,
@@ -31,11 +30,10 @@ export function useMarketReplay({
         period: null,
     });
     const [attempt, setAttempt] = useState(0);
-    const [speed, setSpeed] = useState<(typeof replaySpeeds)[number]>(1);
-    const [playback, setPlayback] = useState({
-        completedCandles: 0,
-        phase: 'ready' as 'ready' | 'playing' | 'paused',
-    });
+    const [playback, dispatch] = useReducer(
+        updateMarketChart,
+        initialMarketChartState,
+    );
 
     useEffect(() => {
         if (!enabled) {
@@ -75,34 +73,26 @@ export function useMarketReplay({
 
     const { period } = request;
     const { completedCandles } = playback;
-    const isFinished =
-        period !== null && completedCandles === period.candles.length;
-    const isPlaying = playback.phase === 'playing' && !isFinished;
-    const isPaused = playback.phase === 'paused';
+    const frame = useMemo(
+        () => getReplayFrame(period, completedCandles),
+        [completedCandles, period],
+    );
+    const tickDelay = getReplayTickDelay(playback, period?.candles.length ?? 0);
 
     useEffect(() => {
-        if (!period || !isPlaying) {
+        if (!period || tickDelay === null) {
             return;
         }
 
         const timeout = window.setTimeout(() => {
-            setPlayback((previous) =>
-                previous.phase === 'playing'
-                    ? {
-                          ...previous,
-                          completedCandles: previous.completedCandles + 1,
-                      }
-                    : previous,
-            );
-        }, 1_000 / speed);
+            dispatch({
+                type: 'completeCandle',
+                candleCount: period.candles.length,
+            });
+        }, tickDelay);
 
         return () => window.clearTimeout(timeout);
-    }, [completedCandles, isPlaying, period, speed]);
-
-    const candles = useMemo(
-        () => period?.candles.slice(0, completedCandles) ?? [],
-        [completedCandles, period],
-    );
+    }, [completedCandles, period, tickDelay]);
 
     function retry() {
         setRequest({ status: 'loading', period: null });
@@ -110,27 +100,28 @@ export function useMarketReplay({
     }
 
     function togglePlayback() {
-        setPlayback((previous) => ({
-            ...previous,
-            phase: previous.phase === 'playing' ? 'paused' : 'playing',
-        }));
+        dispatch({ type: 'togglePlayback' });
     }
 
-    const currentTime = period
-        ? period.startTime + completedCandles * period.intervalSeconds
-        : null;
+    function setSpeed(speed: ReplaySpeed) {
+        dispatch({ type: 'changeSpeed', speed });
+    }
+
+    function setChartType(chartType: MarketChartType) {
+        dispatch({ type: 'changeChartType', chartType });
+    }
 
     return {
-        candles,
-        currentTime,
+        ...frame,
         status: request.status,
         period,
-        isFinished,
-        isPlaying,
-        isPaused,
+        isPlaying: tickDelay !== null,
+        isPaused: playback.phase === 'paused',
         retry,
-        speed,
+        speed: playback.speed,
         setSpeed,
         togglePlayback,
+        chartType: playback.chartType,
+        setChartType,
     };
 }
