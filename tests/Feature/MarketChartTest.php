@@ -90,7 +90,7 @@ test('returns 404 before refreshing candles for an unsupported timeframe', funct
     Http::assertNothingSent();
 });
 
-test('passes verified EUR prices and opening times in UTC seconds to the chart', function () {
+test('passes verified EUR prices and opening times in UTC seconds to the chart', function (string $routeName) {
     Http::preventStrayRequests();
     Http::fake([
         'https://data-api.binance.vision/api/v3/klines?symbol=BTCEUR&interval=1h&limit=24' => Http::response([
@@ -101,10 +101,11 @@ test('passes verified EUR prices and opening times in UTC seconds to the chart',
         ]),
     ]);
 
-    $response = $this->get(route('market.chart'));
+    $response = $this->get(route($routeName));
 
     $response->assertOk()->assertInertia(fn (Assert $page) => $page
         ->component('market/chart')
+        ->where('isReplay', false)
         ->where('selectedPair', 'BTCEUR')
         ->where('pairs', ['BTCEUR' => 'BTC/EUR', 'ETHEUR' => 'ETH/EUR'])
         ->where('selectedTimeframe', '1h')
@@ -119,7 +120,7 @@ test('passes verified EUR prices and opening times in UTC seconds to the chart',
             ['time' => 1764547200, 'open' => 80000.25, 'high' => 80500.50, 'low' => 79900.10, 'close' => 80300.75],
         ]));
     Http::assertSentCount(2);
-});
+})->with(['market.chart', 'market.trading']);
 
 test('uses the Ethereum pair for both requests on the same chart page', function () {
     Http::preventStrayRequests();

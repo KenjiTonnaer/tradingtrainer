@@ -91,14 +91,14 @@ test('returns a service unavailable response if Binance cannot be reached', func
     Exceptions::assertReported(ConnectionException::class);
 });
 
-test('opens the historical chart without requesting live prices', function () {
+test('opens the historical chart without requesting live prices', function (string $routeName, array $query) {
     Http::preventStrayRequests();
     Http::fake([]);
 
-    $this->get(route('market.chart', [
+    $this->get(route($routeName, [
         'pair' => 'ETHEUR',
         'timeframe' => '30m',
-        'mode' => 'replay',
+        ...$query,
     ]))->assertInertia(fn (AssertableInertia $page) => $page
         ->component('market/chart')
         ->where('isReplay', true)
@@ -108,4 +108,7 @@ test('opens the historical chart without requesting live prices', function () {
         ->where('latestTrade', null));
 
     Http::assertNothingSent();
-});
+})->with([
+    'historical data page' => ['market.history', []],
+    'existing replay link' => ['market.chart', ['mode' => 'replay']],
+]);

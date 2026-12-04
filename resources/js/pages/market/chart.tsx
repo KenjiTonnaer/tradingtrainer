@@ -16,9 +16,11 @@ import type {
 import { useEffect, useRef, useState } from 'react';
 import { useLiveCandles } from '@/hooks/use-live-candles';
 import { replaySpeeds, useMarketReplay } from '@/hooks/use-market-replay';
+import { home } from '@/routes';
 import {
-    chart as marketChart,
+    history as marketHistory,
     latestTrade as marketLatestTrade,
+    trading as marketTrading,
 } from '@/routes/market';
 
 type LatestTrade = { price: number; time: number };
@@ -37,13 +39,16 @@ type ChartProps = {
 const chartOptionClassName =
     'rounded-md px-3 py-2 text-sm font-semibold whitespace-nowrap text-[#d3e3f9] hover:underline aria-[current=page]:bg-[#a6ceff] aria-[current=page]:text-[#101927] data-loading:opacity-70';
 
+const marketNavigationClassName =
+    'flex min-h-11 items-center border-b-2 border-transparent py-2 text-sm font-medium whitespace-nowrap text-[#a9bbd1] hover:text-[#eef4ff] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a6ceff] aria-[current=page]:border-[#a6ceff] aria-[current=page]:text-[#a6ceff] sm:min-h-16';
+
 const chartTypes = [
     { value: 'candles', label: 'Candles' },
     { value: 'line', label: 'Lijn' },
 ] as const;
 
 const zoomControls = [
-    { label: 'Uit -', accessibleLabel: 'Uitzoomen', factor: 1.25 },
+    { label: 'Uit −', accessibleLabel: 'Uitzoomen', factor: 1.25 },
     { label: 'In +', accessibleLabel: 'Inzoomen', factor: 0.8 },
 ] as const;
 
@@ -235,10 +240,9 @@ function ReplayControls({
 }: {
     replay: ReturnType<typeof useMarketReplay>;
 }) {
-    const { period, currentTime, isFinished, isPlaying, isPaused, speed } =
-        replay;
+    const { period, isFinished, isPlaying, isPaused, speed } = replay;
 
-    if (!period || currentTime === null) {
+    if (!period) {
         return null;
     }
 
@@ -269,29 +273,8 @@ function ReplayControls({
     return (
         <section
             aria-label="Historische simulatie"
-            className="mb-4 space-y-4 rounded-xl border border-[#2b3d54] bg-[#111a26] p-4"
+            className="mb-4 rounded-lg border border-[#2b3d54] bg-[#152438] p-2"
         >
-            <dl className="flex flex-wrap gap-x-8 gap-y-3 text-sm">
-                <div>
-                    <dt className="text-[#a9bbd1]">Periode � 24 uur</dt>
-                    <dd>
-                        {candleDateTime.format(period.startTime * 1_000)} -{' '}
-                        {candleDateTime.format(period.endTime * 1_000)}
-                    </dd>
-                </div>
-                <div>
-                    <dt className="text-[#a9bbd1]">Simulatietijd</dt>
-                    <dd>
-                        <time
-                            dateTime={new Date(
-                                currentTime * 1_000,
-                            ).toISOString()}
-                        >
-                            {candleDateTime.format(currentTime * 1_000)}
-                        </time>
-                    </dd>
-                </div>
-            </dl>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                 <button
                     type="button"
@@ -314,14 +297,14 @@ function ReplayControls({
                             onClick={() => replay.setSpeed(option)}
                             className="cursor-pointer rounded-md px-3 py-2 text-sm font-semibold text-[#d3e3f9] hover:underline aria-pressed:bg-[#a6ceff] aria-pressed:text-[#101927]"
                         >
-                            {option}�
+                            {option}×
                         </button>
                     ))}
                 </div>
                 <p className="text-sm text-[#a9bbd1]">
                     {duration} simulatietijd per seconde
                 </p>
-                <p role="status" className="text-sm text-[#a6ceff]">
+                <p role="status" className="text-sm text-[#a6ceff] sm:ml-auto">
                     {playbackStatus}
                 </p>
             </div>
@@ -375,7 +358,9 @@ function MarketChartView({
         pair: selectedPair,
         timeframe: selectedTimeframe,
     });
-    const mode = isReplay ? 'replay' : undefined;
+    const chartPage = isReplay ? marketHistory : marketTrading;
+    const pageTitle = isReplay ? 'Historische data' : 'Handelen';
+    const selectedMarket = { pair: selectedPair, timeframe: selectedTimeframe };
     const candles = isReplay ? replay.candles : live.candles;
     const pairLabel = pairs[selectedPair];
     const lastCandle = candles.at(-1);
@@ -508,18 +493,54 @@ function MarketChartView({
     }
 
     return (
-        <main className="min-h-screen bg-[#0b1119] text-[#eef4ff]">
-            <Head title={`${pairLabel}-koersgrafiek`} />
-            <div className="px-4 pt-6 pb-10 sm:px-8 sm:pt-10 lg:px-10">
-                <header className="mb-6">
-                    <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="min-h-screen bg-[#0b1119] text-[#eef4ff]">
+            <Head title={`${pageTitle} · ${pairLabel}`} />
+            <header className="border-b border-[#2b3d54] bg-[#111a26]">
+                <div className="flex flex-col items-start gap-x-10 gap-y-1 px-4 pt-3 sm:flex-row sm:items-center sm:px-8 sm:pt-0 lg:px-10">
+                    <Link
+                        href={home()}
+                        className="flex min-h-11 items-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a6ceff]"
+                    >
                         <img
                             src="/tradingtrainer-wordmark.png"
                             alt="TradingTrainer"
                             width={224}
                             height={48}
-                            className="h-12 w-44 rounded-md object-cover sm:w-56"
+                            className="h-8 w-auto rounded-md sm:h-10"
                         />
+                    </Link>
+                    <nav
+                        aria-label="Handelsomgeving"
+                        className="flex flex-wrap gap-x-5"
+                    >
+                        <Link
+                            href={marketTrading({ query: selectedMarket })}
+                            preserveState
+                            preserveScroll
+                            aria-current={!isReplay ? 'page' : undefined}
+                            className={marketNavigationClassName}
+                        >
+                            Handelen
+                        </Link>
+                        <Link
+                            href={marketHistory({ query: selectedMarket })}
+                            preserveState
+                            preserveScroll
+                            aria-current={isReplay ? 'page' : undefined}
+                            className={marketNavigationClassName}
+                        >
+                            Historische data
+                        </Link>
+                    </nav>
+                </div>
+            </header>
+            <main className="min-w-0 px-4 pt-5 pb-10 sm:px-8 lg:px-10">
+                <h1 className="sr-only">{pageTitle}</h1>
+                <div className="mb-4 flex flex-wrap items-start gap-x-8 gap-y-4 border-b border-[#2b3d54] pb-4">
+                    <div>
+                        <p className="mb-1 text-sm text-[#a9bbd1]">
+                            Handelspaar
+                        </p>
                         <nav
                             aria-label="Handelspaar"
                             className="inline-flex gap-1 rounded-lg border border-[#2b3d54] bg-[#111a26] p-1"
@@ -527,11 +548,10 @@ function MarketChartView({
                             {Object.entries(pairs).map(([symbol, label]) => (
                                 <Link
                                     key={symbol}
-                                    href={marketChart({
+                                    href={chartPage({
                                         query: {
                                             pair: symbol,
                                             timeframe: selectedTimeframe,
-                                            mode,
                                         },
                                     })}
                                     preserveScroll
@@ -548,16 +568,44 @@ function MarketChartView({
                             ))}
                         </nav>
                     </div>
-                    <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
-                        <div>
-                            <h1 className="text-3xl font-semibold tracking-tight text-[#e9f2ff]">
-                                {pairLabel}
-                            </h1>
-                            <p className="mt-2 text-sm text-[#a9bbd1]">
-                                Binance Spot � Nederlandse tijd
-                            </p>
-                        </div>
-                        {!isReplay && (
+                    {isReplay ? (
+                        replay.period &&
+                        replay.currentTime !== null && (
+                            <dl className="flex flex-wrap gap-x-8 gap-y-3 text-sm">
+                                <div>
+                                    <dt className="text-[#a9bbd1]">
+                                        Periode · 24 uur
+                                    </dt>
+                                    <dd className="mt-1">
+                                        {candleDateTime.format(
+                                            replay.period.startTime * 1_000,
+                                        )}{' '}
+                                        -{' '}
+                                        {candleDateTime.format(
+                                            replay.period.endTime * 1_000,
+                                        )}
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt className="text-[#a9bbd1]">
+                                        Simulatietijd
+                                    </dt>
+                                    <dd className="mt-1">
+                                        <time
+                                            dateTime={new Date(
+                                                replay.currentTime * 1_000,
+                                            ).toISOString()}
+                                        >
+                                            {candleDateTime.format(
+                                                replay.currentTime * 1_000,
+                                            )}
+                                        </time>
+                                    </dd>
+                                </div>
+                            </dl>
+                        )
+                    ) : (
+                        <>
                             <MarketQuote
                                 key={[
                                     selectedPair,
@@ -568,23 +616,12 @@ function MarketChartView({
                                 pair={selectedPair}
                                 initialTrade={latestTrade}
                             />
-                        )}
-                        <Link
-                            href={marketChart({
-                                query: {
-                                    pair: selectedPair,
-                                    timeframe: selectedTimeframe,
-                                    mode: isReplay ? undefined : 'replay',
-                                },
-                            })}
-                            className="rounded-md border border-[#2b3d54] px-3 py-2 text-sm font-semibold text-[#a6ceff] hover:underline"
-                        >
-                            {isReplay
-                                ? 'Actuele grafiek'
-                                : 'Historische replay'}
-                        </Link>
-                    </div>
-                </header>
+                            <p className="text-sm text-[#a9bbd1] sm:self-center">
+                                Binance Spot · Nederlandse tijd
+                            </p>
+                        </>
+                    )}
+                </div>
 
                 {isReplay && <ReplayControls replay={replay} />}
 
@@ -596,11 +633,10 @@ function MarketChartView({
                         {timeframes.map(({ value, label }) => (
                             <Link
                                 key={value}
-                                href={marketChart({
+                                href={chartPage({
                                     query: {
                                         pair: selectedPair,
                                         timeframe: value,
-                                        mode,
                                     },
                                 })}
                                 preserveScroll
@@ -719,7 +755,7 @@ function MarketChartView({
                         <div className="grid h-72 place-content-center p-5 text-center sm:h-[clamp(24rem,55vh,48rem)]">
                             {replay.status === 'loading' && (
                                 <p role="status">
-                                    Historische koersdata laden.
+                                    Historische koersdata laden…
                                 </p>
                             )}
                             {replay.status === 'failed' && (
@@ -740,7 +776,7 @@ function MarketChartView({
                             {replay.status === 'ready' && (
                                 <p className="text-[#a9bbd1]">
                                     {replay.isPlaying
-                                        ? 'Wachten op de eerste afgeronde candle.'
+                                        ? 'Wachten op de eerste afgeronde candle…'
                                         : replay.isPaused
                                           ? 'De eerste candle is nog niet afgerond.'
                                           : 'Start om de eerste candles te zien.'}
@@ -754,7 +790,7 @@ function MarketChartView({
                                 beschikbaar.
                             </p>
                             <Link
-                                href={marketChart({
+                                href={chartPage({
                                     query: {
                                         pair: selectedPair,
                                         timeframe: selectedTimeframe,
@@ -771,7 +807,7 @@ function MarketChartView({
                 </section>
 
                 <p className="mt-3 text-xs text-[#a9bbd1]">
-                    TradingView Lightweight ChartsT � Copyright � 2025{' '}
+                    TradingView Lightweight Charts™ · Copyright © 2025{' '}
                     <a
                         href="https://www.tradingview.com/"
                         className="underline underline-offset-2"
@@ -779,7 +815,7 @@ function MarketChartView({
                         TradingView, Inc.
                     </a>
                 </p>
-            </div>
-        </main>
+            </main>
+        </div>
     );
 }

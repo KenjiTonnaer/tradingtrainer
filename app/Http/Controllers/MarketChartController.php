@@ -25,25 +25,17 @@ class MarketChartController extends Controller
 
     public function __invoke(Request $request, FetchBinanceMarketData $marketData): Response
     {
-        $symbol = $this->selectedPair($request);
+        return $this->renderChart($request, $marketData, $request->query('mode') === 'replay');
+    }
 
-        $timeframe = $this->selectedTimeframe($request);
+    public function trading(Request $request, FetchBinanceMarketData $marketData): Response
+    {
+        return $this->renderChart($request, $marketData, false);
+    }
 
-        $isReplay = $request->query('mode') === 'replay';
-
-        return Inertia::render('market/chart', [
-            'pairs' => self::PAIRS,
-            'selectedPair' => $symbol,
-            'timeframes' => array_map(fn (MarketTimeframe $option): array => [
-                'value' => $option->value,
-                'label' => $option->label(),
-            ], MarketTimeframe::cases()),
-            'selectedTimeframe' => $timeframe->value,
-            'candleIntervalMilliseconds' => $timeframe->milliseconds(),
-            'isReplay' => $isReplay,
-            'candles' => $isReplay ? [] : $this->fetchCandles($marketData, $symbol, $timeframe),
-            'latestTrade' => $isReplay ? null : $this->fetchLatestTrade($marketData, $symbol),
-        ]);
+    public function history(Request $request, FetchBinanceMarketData $marketData): Response
+    {
+        return $this->renderChart($request, $marketData, true);
     }
 
     public function latestTrade(Request $request, FetchBinanceMarketData $marketData): JsonResponse
@@ -82,6 +74,26 @@ class MarketChartController extends Controller
             'endTime' => intdiv($endTime, 1000),
             'intervalSeconds' => intdiv($timeframe->milliseconds(), 1000),
             'candles' => $this->formatCandles($rows),
+        ]);
+    }
+
+    private function renderChart(Request $request, FetchBinanceMarketData $marketData, bool $isReplay): Response
+    {
+        $symbol = $this->selectedPair($request);
+        $timeframe = $this->selectedTimeframe($request);
+
+        return Inertia::render('market/chart', [
+            'pairs' => self::PAIRS,
+            'selectedPair' => $symbol,
+            'timeframes' => array_map(fn (MarketTimeframe $option): array => [
+                'value' => $option->value,
+                'label' => $option->label(),
+            ], MarketTimeframe::cases()),
+            'selectedTimeframe' => $timeframe->value,
+            'candleIntervalMilliseconds' => $timeframe->milliseconds(),
+            'isReplay' => $isReplay,
+            'candles' => $isReplay ? [] : $this->fetchCandles($marketData, $symbol, $timeframe),
+            'latestTrade' => $isReplay ? null : $this->fetchLatestTrade($marketData, $symbol),
         ]);
     }
 

@@ -2,7 +2,7 @@ import { Head, Link, usePage } from '@inertiajs/react';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { dashboard, home, login, register } from '@/routes';
-import { chart as marketChart } from '@/routes/market';
+import { trading } from '@/routes/market';
 
 const focusClassName =
     'focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#a6ceff]';
@@ -30,7 +30,7 @@ const practiceSteps = [
     {
         title: 'Kies je oefening',
         description:
-            'Volg actuele koersen of oefen met een eerdere marktperiode zodra historisch afspelen beschikbaar is.',
+            'Volg actuele koersen of speel een eerdere marktperiode af.',
     },
     {
         title: 'Bekijk je resultaat',
@@ -41,7 +41,7 @@ const practiceSteps = [
 
 export default function Welcome() {
     const { auth } = usePage().props;
-    const chart = marketChart();
+    const chart = trading();
 
     return (
         <div className="min-h-screen bg-[#111923] text-[#eef4ff]">
