@@ -3,6 +3,7 @@
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
+use Inertia\Testing\AssertableInertia;
 
 function replayTestCandles(int $count, int $interval, int $startTime = 1_722_808_800_000): array
 {
@@ -88,4 +89,23 @@ test('returns a service unavailable response if Binance cannot be reached', func
         ->assertExactJson(['candles' => []]);
 
     Exceptions::assertReported(ConnectionException::class);
+});
+
+test('opens the historical chart without requesting live prices', function () {
+    Http::preventStrayRequests();
+    Http::fake([]);
+
+    $this->get(route('market.chart', [
+        'pair' => 'ETHEUR',
+        'timeframe' => '30m',
+        'mode' => 'replay',
+    ]))->assertInertia(fn (AssertableInertia $page) => $page
+        ->component('market/chart')
+        ->where('isReplay', true)
+        ->where('selectedPair', 'ETHEUR')
+        ->where('selectedTimeframe', '30m')
+        ->where('candles', [])
+        ->where('latestTrade', null));
+
+    Http::assertNothingSent();
 });

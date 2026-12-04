@@ -29,6 +29,8 @@ class MarketChartController extends Controller
 
         $timeframe = $this->selectedTimeframe($request);
 
+        $isReplay = $request->query('mode') === 'replay';
+
         return Inertia::render('market/chart', [
             'pairs' => self::PAIRS,
             'selectedPair' => $symbol,
@@ -38,8 +40,9 @@ class MarketChartController extends Controller
             ], MarketTimeframe::cases()),
             'selectedTimeframe' => $timeframe->value,
             'candleIntervalMilliseconds' => $timeframe->milliseconds(),
-            'candles' => $this->fetchCandles($marketData, $symbol, $timeframe),
-            'latestTrade' => $this->fetchLatestTrade($marketData, $symbol),
+            'isReplay' => $isReplay,
+            'candles' => $isReplay ? [] : $this->fetchCandles($marketData, $symbol, $timeframe),
+            'latestTrade' => $isReplay ? null : $this->fetchLatestTrade($marketData, $symbol),
         ]);
     }
 
