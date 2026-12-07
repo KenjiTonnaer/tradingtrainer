@@ -1,0 +1,80 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 7 0 R /Resources << /Font << /F1 4 0 R /F2 5 0 R /F3 6 0 R >> >> /Annots [8 0 R 9 0 R] >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>
+endobj
+7 0 obj
+<< /Length 2792 >>
+stream
+0.91 0.95 0.98 rg 53 717 489 74 re f
+0.13 0.18 0.23 rg BT /F2 10 Tf 1 0 0 1 68 769 Tm (TRADINGTRAINER  /  KEUZEDEEL LINUX) Tj ET
+0.13 0.18 0.23 rg BT /F2 25 Tf 1 0 0 1 68 738 Tm (Demo-opslag voor de replay) Tj ET
+0.13 0.18 0.23 rg BT /F1 11 Tf 1 0 0 1 53 692 Tm (Ticket #9   |   Kenji Tonnaer   |   7 december 2026) Tj ET
+0.13 0.18 0.23 rg BT /F2 13 Tf 1 0 0 1 53 650 Tm (Wat is gebouwd) Tj ET
+0.13 0.18 0.23 rg BT /F1 11 Tf 1 0 0 1 53 630 Tm (Laravel-migraties maken tabellen voor oefenrondes, cryptobezit en orders.) Tj ET
+0.13 0.18 0.23 rg BT /F1 11 Tf 1 0 0 1 53 614 Tm (De voorinvuller \050seeder\051 zet \351\351n oefenronde klaar met \200 10.000,00) Tj ET
+0.13 0.18 0.23 rg BT /F1 11 Tf 1 0 0 1 53 598 Tm (en zonder cryptobezit of orders. De oefenronde gebruikt dezelfde) Tj ET
+0.13 0.18 0.23 rg BT /F1 11 Tf 1 0 0 1 53 582 Tm (periode van 24 uur als de replay, opgeslagen in UTC.) Tj ET
+0.13 0.18 0.23 rg BT /F2 13 Tf 1 0 0 1 53 543 Tm (Testresultaten) Tj ET
+0.13 0.18 0.23 rg BT /F1 11 Tf 1 0 0 1 53 523 Tm (89 Pest-tests geslaagd, inclusief drie controles op de seeder.) Tj ET
+0.13 0.18 0.23 rg BT /F1 11 Tf 1 0 0 1 53 507 Tm (De tests controleren het startsaldo, het lege bezit en het behoud van) Tj ET
+0.13 0.18 0.23 rg BT /F1 11 Tf 1 0 0 1 53 491 Tm (een open of afgesloten oefenronde bij opnieuw uitvoeren.) Tj ET
+0.13 0.18 0.23 rg BT /F1 11 Tf 1 0 0 1 53 475 Tm (Op een aparte SQLite-database zijn de migraties uitgevoerd en) Tj ET
+0.13 0.18 0.23 rg BT /F1 11 Tf 1 0 0 1 53 459 Tm (teruggedraaid. Na twee seeds stond er \351\351n ronde met \200 10.000,00.) Tj ET
+0.13 0.18 0.23 rg BT /F1 11 Tf 1 0 0 1 53 443 Tm (Laravel Pint is geslaagd.) Tj ET
+0.13 0.18 0.23 rg BT /F2 13 Tf 1 0 0 1 53 404 Tm (Controle in Herd) Tj ET
+0.13 0.18 0.23 rg BT /F1 11 Tf 1 0 0 1 53 384 Tm (De Herd-site is ingesteld op MariaDB. De database op poort 33314) Tj ET
+0.13 0.18 0.23 rg BT /F1 11 Tf 1 0 0 1 53 368 Tm (weigerde de verbinding. Uitvoering tegen MariaDB staat nog open.) Tj ET
+0.13 0.18 0.23 rg BT /F2 13 Tf 1 0 0 1 53 328 Tm (Opnieuw uitvoeren zodra MariaDB bereikbaar is) Tj ET
+0.95 0.96 0.97 rg 53 248 489 59 re f
+0.13 0.18 0.23 rg BT /F3 10 Tf 1 0 0 1 65 284 Tm (php artisan migrate --no-interaction) Tj ET
+0.13 0.18 0.23 rg BT /F3 10 Tf 1 0 0 1 65 267 Tm (php artisan db:seed --class=TradingDemoSeeder --no-interaction) Tj ET
+0.13 0.18 0.23 rg BT /F1 11 Tf 1 0 0 1 53 224 Tm (Controleer na de seed of er \351\351n oefenronde met het startsaldo staat.) Tj ET
+0.13 0.18 0.23 rg BT /F1 11 Tf 1 0 0 1 53 208 Tm (Voer de seed opnieuw uit en controleer of dezelfde ronde behouden blijft.) Tj ET
+0.76 0.81 0.87 RG 53 128 m 542 128 l S
+0.13 0.31 0.50 rg BT /F1 11 Tf 1 0 0 1 53 106 Tm (Ticket #9 op GitHub) Tj ET
+0.13 0.31 0.50 rg BT /F1 11 Tf 1 0 0 1 191 106 Tm (Geteste code op GitHub) Tj ET
+endstream
+endobj
+8 0 obj
+<< /Type /Annot /Subtype /Link /Rect [53 102 159 120] /Border [0 0 0] /A << /S /URI /URI (https://github.com/KenjiTonnaer/tradingtrainer/issues/9) >> >>
+endobj
+9 0 obj
+<< /Type /Annot /Subtype /Link /Rect [191 102 316 120] /Border [0 0 0] /A << /S /URI /URI (https://github.com/KenjiTonnaer/tradingtrainer/commit/8c2d0566c7a594a440ac1c5f60173049a59ebb7a) >> >>
+endobj
+10 0 obj
+<< /Title (TradingTrainer - Ticket 9 - Testbewijs) /Author (Kenji Tonnaer) >>
+endobj
+xref
+0 11
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000121 00000 n 
+0000000289 00000 n 
+0000000386 00000 n 
+0000000488 00000 n 
+0000000583 00000 n 
+0000003427 00000 n 
+0000003595 00000 n 
+0000003803 00000 n 
+trailer
+<< /Size 11 /Root 1 0 R /Info 10 0 R >>
+startxref
+3897
+%%EOF
