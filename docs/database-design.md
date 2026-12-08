@@ -26,6 +26,8 @@ De demogebruiker staat in de bestaande Laravel-tabel `users`. De drie demotabell
 | `closed_at`                        | `DATETIME`, leeg toegestaan | Een ingevuld tijdstip geeft aan dat de oefenronde is afgesloten. |
 | `created_at`, `updated_at`         | `DATETIME`                  | Tijdstippen waarop de rij is gemaakt en bijgewerkt.              |
 
+MariaDB gebruikt een index op `user_id` voor de koppeling met `users`.
+
 ### `holdings`
 
 | Veld                       | Type              | Gebruik                                                 |
@@ -35,7 +37,7 @@ De demogebruiker staat in de bestaande Laravel-tabel `users`. De drie demotabell
 | `quantity`                 | `DECIMAL(28,12)`  | Het aantal coins dat nog in bezit is.                   |
 | `created_at`, `updated_at` | `DATETIME`        | Tijdstippen waarop de rij is gemaakt en bijgewerkt.     |
 
-De combinatie `simulation_session_id` en `symbol` is uniek. Een munt zonder bezitsrij telt als nul.
+De combinatie `simulation_session_id` en `symbol` is uniek. Een munt zonder bezitsrij telt als nul. In het orderontwerp van #10 telt een koop coins bij de bezitsrij op. Een verkoop trekt ze eraf.
 
 ### `orders`
 
@@ -52,7 +54,7 @@ De combinatie `simulation_session_id` en `symbol` is uniek. Een munt zonder bezi
 | `market_at`             | `DATETIME`        | Het tijdstip waarop de gebruikte candle in de replay sloot, opgeslagen in UTC. |
 | `executed_at`           | `DATETIME`        | Het werkelijke tijdstip waarop de order is opgeslagen, ook in UTC.             |
 
-De combinatie `simulation_session_id` en `client_order_id` is uniek. De migratie maakt ook een index op `simulation_session_id`, `executed_at` en `id` voor de geplande lijst met recente orders per oefenronde. De toegestane handelsparen, tijdframes en orderrichtingen worden bij het uitvoeren van orders gecontroleerd in #10.
+De combinatie `simulation_session_id` en `client_order_id` is uniek. De migratie maakt ook een index op `simulation_session_id`, `executed_at` en `id` voor de geplande lijst met recente orders per oefenronde. Die lijst toont de orders uit de geselecteerde oefenronde en sorteert ze op `executed_at` en daarna op `id`. De toegestane handelsparen, tijdframes en orderrichtingen worden bij het uitvoeren van orders gecontroleerd in #10.
 
 ## Eerste oefenronde
 
