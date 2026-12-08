@@ -1,8 +1,8 @@
 # Databaseschema voor de demo
 
-Kenji Tonnaer · Keuzedeel Linux · 4 december 2026
+Kenji Tonnaer · Keuzedeel Linux · 8 december 2026
 
-Dit schema ondersteunt een virtuele koop en verkoop tijdens de historische replay. Elke oefenronde heeft een eigen eurosaldo, cryptobezit en ordergeschiedenis. Het bezit in deze demo staat als één totaal per munt in de database.
+Dit schema beschrijft de MariaDB-tabellen die in #9 zijn aangemaakt. Elke oefenronde heeft een eigen eurosaldo, cryptobezit en ordergeschiedenis. Het bezit staat als één totaal per munt in de database. De rekenregels en voorbeelden verderop beschrijven de geplande orderverwerking in #10 en het opnieuw starten van een ronde in #20.
 
 ## Tabellen en koppelingen
 
@@ -13,7 +13,7 @@ erDiagram
     simulation_sessions ||--o{ orders : "bewaart uitgevoerde orders"
 ```
 
-De app gebruikt de bestaande tabel `users` voor de lokale demogebruiker. De drie demotabellen krijgen een eigen primaire sleutel (primary key) `id` van het type `BIGINT UNSIGNED`. De verwijzende sleutels (foreign keys) hebben hetzelfde type.
+De demogebruiker staat in de bestaande Laravel-tabel `users`. De drie demotabellen hebben elk een primaire sleutel (primary key) `id` van het type `BIGINT UNSIGNED`. De verwijzende sleutels (foreign keys) hebben hetzelfde type en zijn verplicht. Alle drie de koppelingen gebruiken `ON DELETE CASCADE`. Bij het verwijderen van een gebruiker verwijdert MariaDB diens oefenrondes en de bijbehorende bezit- en orderregels. In het ontwerp voor het afsluiten van een ronde wordt `closed_at` ingevuld, zodat de geschiedenis bewaard blijft.
 
 ### `simulation_sessions`
 
@@ -35,7 +35,7 @@ De app gebruikt de bestaande tabel `users` voor de lokale demogebruiker. De drie
 | `quantity`                 | `DECIMAL(28,12)`  | Het aantal coins dat nog in bezit is.                   |
 | `created_at`, `updated_at` | `DATETIME`        | Tijdstippen waarop de rij is gemaakt en bijgewerkt.     |
 
-De combinatie `simulation_session_id` en `symbol` is uniek. Als er voor een munt nog geen rij is, is het bezit nul. Een koop telt coins bij deze rij op. Een verkoop trekt ze eraf.
+De combinatie `simulation_session_id` en `symbol` is uniek. Een munt zonder bezitsrij telt als nul.
 
 ### `orders`
 
@@ -52,13 +52,19 @@ De combinatie `simulation_session_id` en `symbol` is uniek. Als er voor een munt
 | `market_at`             | `DATETIME`        | Het tijdstip waarop de gebruikte candle in de replay sloot, opgeslagen in UTC. |
 | `executed_at`           | `DATETIME`        | Het werkelijke tijdstip waarop de order is opgeslagen, ook in UTC.             |
 
-De combinatie `simulation_session_id` en `client_order_id` is uniek. Recente orders komen uit de gekozen oefenronde, gesorteerd op `executed_at` en daarna op `id`. Voor die lijst volstaat een index op `simulation_session_id`, `executed_at` en `id`.
+De combinatie `simulation_session_id` en `client_order_id` is uniek. De migratie maakt ook een index op `simulation_session_id`, `executed_at` en `id` voor de geplande lijst met recente orders per oefenronde. De toegestane handelsparen, tijdframes en orderrichtingen worden bij het uitvoeren van orders gecontroleerd in #10.
 
-## Nieuwe test
+## Eerste oefenronde
 
-Op 4 december is afgesproken dat iedere nieuwe test begint met **€10.000,00 en 0 coins**. De knop **Nieuwe test** sluit de vorige oefenronde af en maakt een nieuwe rij aan voor dezelfde historische periode. De eerste afgeronde candle maakt een order mogelijk. De eerdere oefenronde houdt haar eigen eindsaldo, bezit en uitgevoerde orders. Een voorinvuller (seeder) zet de demogebruiker en de eerste ronde klaar. Een herhaalde seed behoudt bestaande rondes.
+De voorinvuller (seeder) maakt in de lokale of testomgeving zo nodig de demogebruiker en één oefenronde aan. Zowel het start- als het beschikbare saldo is **€10.000,00**. Er worden geen bezit- of orderregels toegevoegd. De grafiek en de seeder gebruiken dezelfde periode van 24 uur, van 4 augustus 2024 om 22:00 tot 5 augustus 2024 om 22:00 UTC.
 
-## Bedragen en afronding
+De seeder voert deze stappen uit in één databasetransactie (transaction) en vergrendelt de gebruikersrij voordat hij controleert of er al een ronde bestaat. Een herhaalde seed behoudt zo ook eerder gesloten rondes en hun saldo.
+
+## Ontwerp voor een nieuwe test (#20)
+
+Iedere nieuwe test begint met **€10.000,00 en 0 coins**. De geplande knop **Nieuwe test** sluit de vorige oefenronde af en maakt een nieuwe rij aan voor dezelfde historische periode. De eerste afgeronde candle maakt een order mogelijk. De eerdere oefenronde houdt haar eigen eindsaldo, bezit en uitgevoerde orders.
+
+## Ontwerp voor bedragen en afronding (#10)
 
 1. De invoer is een positief eurobedrag met maximaal twee decimalen. Het eurosaldo en het uitgevoerde orderbedrag worden op centen opgeslagen.
 2. Laravel haalt de slotkoers als decimale tekst op uit de bestaande historische koersbron. Bij de order gebruikt Laravel de laatst afgeronde candle van het gekozen paar en tijdframe op het afspeelpunt van die oefenronde. Het afspeelpunt moet binnen de opgeslagen periode vallen. Laravel voert een order uit zodra op dat afspeelpunt een afgeronde candle beschikbaar is.
@@ -68,7 +74,7 @@ Op 4 december is afgesproken dat iedere nieuwe test begint met **€10.000,00 en
 
 Bij €1,00 en een koers van €60.000,00 is de hoeveelheid na afronding **0,000016666666 BTC**. De eurowaarde daarvan is vóór afronding €0,99999996. Het uitgevoerde bedrag wordt €1,00.
 
-## Eén koop en verkoop doorlopen
+## Rekenvoorbeeld voor een koop en verkoop (#10)
 
 | Stap                |  Slotkoers | Uitgevoerd         | Eurosaldo na de stap | BTC in bezit |
 | ------------------- | ---------: | ------------------ | -------------------: | -----------: |
@@ -84,6 +90,8 @@ Na de twee orders geeft herladen €9.942,00, 0,001 BTC en beide orders uit deze
 ## Bronnen
 
 - [Ticket #7 · Databaseschema voor de demo](https://github.com/KenjiTonnaer/tradingtrainer/issues/7)
+- [Pull request #34 · Migraties en demo-seeder](https://github.com/KenjiTonnaer/tradingtrainer/pull/34)
+- [MariaDB-controle van de tabeldefinities en seeder](https://github.com/KenjiTonnaer/tradingtrainer/actions/runs/48022406600)
 - [Ticket #10 · Virtueel kopen en verkopen](https://github.com/KenjiTonnaer/tradingtrainer/issues/10)
 - [Ticket #20 · Dezelfde historische test opnieuw starten](https://github.com/KenjiTonnaer/tradingtrainer/issues/20)
 - [MariaDB · DECIMAL](https://mariadb.com/docs/server/reference/data-types/numeric-data-types/decimal)
