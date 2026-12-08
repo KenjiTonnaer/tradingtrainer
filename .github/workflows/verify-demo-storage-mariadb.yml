@@ -70,6 +70,12 @@ jobs:
           php artisan migrate:rollback --step=3 --no-interaction
           php artisan migrate --no-interaction
 
+      - name: Inspect the applied schema
+        env:
+          DB_CONTAINER: ${{ job.services.mariadb.id }}
+        run: |
+          docker exec "$DB_CONTAINER" mariadb --user=tradingtrainer --password="$DB_PASSWORD" tradingtrainer_pr34 --table --execute='SHOW CREATE TABLE simulation_sessions; SHOW CREATE TABLE holdings; SHOW CREATE TABLE orders;'
+
       - name: Run existing seeder tests on MariaDB
         run: |
           sed -e 's/value="sqlite"/value="mariadb"/' -e 's/value=":memory:"/value="tradingtrainer_pr34"/' phpunit.xml > phpunit.mariadb.xml
