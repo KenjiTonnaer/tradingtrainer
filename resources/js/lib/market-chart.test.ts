@@ -16,6 +16,7 @@ const period: ReplayPeriod = {
     startTime,
     endTime,
     intervalSeconds,
+    closingPrices: ['51000.25', '52500.75', '50000.50'],
     candles: [
         {
             time: startTime as UTCTimestamp,

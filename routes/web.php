@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\MarketChartController;
+use App\Http\Controllers\ReplayOrderController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('home');
@@ -12,6 +13,8 @@ Route::get('/grafiek', MarketChartController::class)->name('market.chart');
 Route::get('/grafiek/koers', [MarketChartController::class, 'latestTrade'])->name('market.latest-trade');
 Route::get('/grafiek/candles', [MarketChartController::class, 'candles'])->name('market.candles');
 Route::get('/grafiek/historisch', [MarketChartController::class, 'replayCandles'])->name('market.replay-candles');
+
+Route::post('/historische-data/orders', [ReplayOrderController::class, 'store'])->name('market.replay-orders.store');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('dashboard', 'dashboard')->name('dashboard');

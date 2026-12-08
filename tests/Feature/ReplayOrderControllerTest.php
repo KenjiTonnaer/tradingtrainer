@@ -1,0 +1,146 @@
+<?php
+
+use App\Models\User;
+use App\TradingDemo;
+use Database\Seeders\TradingDemoSeeder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+
+function demoOrderPayload(): array
+{
+    $sessionId = DB::table('simulation_sessions')->where('user_id', TradingDemo::userId())->value('id');
+
+    return [
+        'session_id' => $sessionId,
+        'client_order_id' => '60b4ad58-d0bb-4283-b34d-b3425c1eaa80',
+        'pair' => 'BTCEUR',
+        'timeframe' => '1h',
+        'side' => 'buy',
+        'amount' => '120.00',
+        'replay_time' => 1_722_812_400,
+    ];
+}
+
+function orderCandle(int $openTime, string $close, int $interval = 3_600_000): array
+{
+    return [$openTime, $close, $close, $close, $close, '1.0', $openTime + $interval - 1, '50000', 1, '1.0', '50000', '0'];
+}
+
+beforeEach(function () {
+    $this->app->instance('env', 'local');
+    $this->seed(TradingDemoSeeder::class);
+    $this->withSession([
+        TradingDemo::SESSION_KEY => TradingDemo::userId(),
+        '_token' => 'order-test-token',
+    ])->withHeader('X-CSRF-TOKEN', 'order-test-token');
+    Http::preventStrayRequests();
+});
+
+test('buys and sells at the last completed candle and stores the changes together', function () {
+    Http::fake([
+        'https://data-api.binance.vision/api/v3/klines?symbol=BTCEUR&interval=1h&limit=1&startTime=1722808800000&endTime=1722812399999' => Http::response([orderCandle(1_722_808_800_000, '60000.00000000')]),
+        'https://data-api.binance.vision/api/v3/klines?symbol=BTCEUR&interval=1h&limit=1&startTime=1722812400000&endTime=1722815999999' => Http::response([orderCandle(1_722_812_400_000, '62000.00000000')]),
+    ]);
+    $payload = demoOrderPayload();
+    $url = route('market.replay-orders.store');
+
+    $this->postJson($url, [...$payload, 'price_eur' => '1.00'])
+        ->assertOk()
+        ->assertJsonPath('order.quantity', '0.002000000000')
+        ->assertJsonPath('order.price_eur', '60000.000000000000')
+        ->assertJsonPath('order.total_eur', '120.00');
+    $this->assertDatabaseHas('simulation_sessions', ['id' => $payload['session_id'], 'cash_balance_eur' => '9880.00']);
+
+    $sale = [
+        ...$payload,
+        'client_order_id' => 'dcca8243-c7bf-47ad-a51d-a657c661d073',
+        'side' => 'sell',
+        'amount' => '62.00',
+        'replay_time' => 1_722_817_800,
+    ];
+
+    $this->postJson($url, $sale)
+        ->assertOk()
+        ->assertJsonPath('order.quantity', '0.001000000000')
+        ->assertJsonPath('order.price_eur', '62000.000000000000')
+        ->assertJsonPath('order.total_eur', '62.00');
+
+    $this->assertDatabaseHas('holdings', ['simulation_session_id' => $payload['session_id'], 'symbol' => 'BTCEUR', 'quantity' => '0.001']);
+    $this->assertDatabaseHas('orders', ['client_order_id' => $sale['client_order_id'], 'side' => 'sell', 'market_at' => '2024-08-05 00:00:00']);
+    $this->assertDatabaseHas('simulation_sessions', ['id' => $payload['session_id'], 'cash_balance_eur' => '9942.00']);
+    $this->assertDatabaseCount('orders', 2);
+    Http::assertSentCount(2);
+});
+
+test('truncates the coin amount and returns the same order when a request is retried', function () {
+    Http::fake(['*' => Http::response([orderCandle(1_722_808_800_000, '60000.00000000')])]);
+    $url = route('market.replay-orders.store');
+    $payload = [...demoOrderPayload(), 'amount' => '1'];
+
+    $first = $this->postJson($url, $payload)
+        ->assertOk()
+        ->assertJsonPath('order.quantity', '0.000016666666')
+        ->assertJsonPath('order.total_eur', '1.00');
+
+    $this->postJson($url, $payload)->assertOk()->assertExactJson($first->json());
+
+    $this->assertDatabaseCount('orders', 1);
+    $this->assertDatabaseHas('simulation_sessions', ['id' => $payload['session_id'], 'cash_balance_eur' => '9999.00']);
+    Http::assertSentCount(1);
+});
+
+test('rejects orders above the available balance or holdings without changing the round', function (string $side, string $amount, string $message) {
+    Http::fake(['*' => Http::response([orderCandle(1_722_808_800_000, '60000.00000000')])]);
+    $payload = [...demoOrderPayload(), 'side' => $side, 'amount' => $amount];
+
+    $this->postJson(route('market.replay-orders.store'), $payload)
+        ->assertUnprocessable()
+        ->assertJsonPath('errors.amount.0', $message);
+
+    $this->assertDatabaseEmpty('holdings');
+    $this->assertDatabaseEmpty('orders');
+    $this->assertDatabaseHas('simulation_sessions', ['id' => $payload['session_id'], 'cash_balance_eur' => '10000.00']);
+})->with([
+    'too little cash' => ['buy', '10000.01', 'Je hebt te weinig eurosaldo voor deze kooporder.'],
+    'too few coins' => ['sell', '1.00', 'Je hebt te weinig coins voor deze verkooporder.'],
+]);
+
+test('rejects invalid amounts and times before looking up the historical price', function (string $field, string|int $value) {
+    Http::fake();
+
+    $this->postJson(route('market.replay-orders.store'), [...demoOrderPayload(), $field => $value])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors($field);
+
+    Http::assertNothingSent();
+    $this->assertDatabaseEmpty('orders');
+})->with([
+    'too many decimals' => ['amount', '1.001'],
+    'zero amount' => ['amount', '0.00'],
+    'first candle is still open' => ['replay_time', 1_722_812_399],
+    'after the replay period' => ['replay_time', 1_722_895_201],
+]);
+
+test('rejects a round owned by a different user even when the demo is active', function () {
+    Http::fake();
+    $payload = demoOrderPayload();
+    $otherUser = User::factory()->create();
+    DB::table('simulation_sessions')->where('id', $payload['session_id'])->update(['user_id' => $otherUser->id]);
+
+    $this->seed(TradingDemoSeeder::class);
+    $this->postJson(route('market.replay-orders.store'), $payload)->assertNotFound();
+
+    Http::assertNothingSent();
+    $this->assertDatabaseEmpty('orders');
+});
+
+test('keeps the round unchanged when Binance is unavailable', function () {
+    Http::fake(['*' => Http::failedConnection()]);
+    $payload = demoOrderPayload();
+
+    $this->postJson(route('market.replay-orders.store'), $payload)->assertServiceUnavailable();
+
+    $this->assertDatabaseEmpty('holdings');
+    $this->assertDatabaseEmpty('orders');
+    $this->assertDatabaseHas('simulation_sessions', ['id' => $payload['session_id'], 'cash_balance_eur' => '10000.00']);
+});
