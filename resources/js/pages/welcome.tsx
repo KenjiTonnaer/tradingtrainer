@@ -1,4 +1,4 @@
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Form, Head, Link, usePage } from '@inertiajs/react';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { dashboard, home, login, register } from '@/routes';
@@ -39,7 +39,11 @@ const practiceSteps = [
     },
 ];
 
-export default function Welcome() {
+type WelcomeProps = {
+    demoStartUrl: string | null;
+};
+
+export default function Welcome({ demoStartUrl }: WelcomeProps) {
     const { auth } = usePage().props;
     const chart = trading();
 
@@ -116,7 +120,36 @@ export default function Welcome() {
                             geld in te zetten.
                         </p>
                         <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2">
-                            {auth.user ? (
+                            {demoStartUrl ? (
+                                <Form
+                                    action={demoStartUrl}
+                                    method="post"
+                                    className="flex flex-col items-start gap-2"
+                                >
+                                    {({ errors, processing }) => (
+                                        <>
+                                            <button
+                                                type="submit"
+                                                disabled={processing}
+                                                className={cn(
+                                                    primaryLinkClassName,
+                                                    'disabled:opacity-60',
+                                                )}
+                                            >
+                                                Start de lokale demo
+                                            </button>
+                                            {errors.demo && (
+                                                <p
+                                                    role="alert"
+                                                    className="text-sm text-red-300"
+                                                >
+                                                    {errors.demo}
+                                                </p>
+                                            )}
+                                        </>
+                                    )}
+                                </Form>
+                            ) : auth.user ? (
                                 <Link
                                     href={chart}
                                     className={primaryLinkClassName}
@@ -219,7 +252,9 @@ export default function Welcome() {
                                 </span>
                                 <div>
                                     <h3 className="font-semibold sm:text-lg">
-                                        {step.title}
+                                        {demoStartUrl && index === 0
+                                            ? 'Start de lokale demo'
+                                            : step.title}
                                     </h3>
                                     <p className="mt-1.5 text-sm leading-relaxed text-[#b8c8db] sm:text-base">
                                         {step.description}
@@ -275,8 +310,8 @@ export default function Welcome() {
                             </div>
                         </div>
                         <p className="text-xs text-[#b8c8db] sm:text-sm">
-                            Historisch afspelen volgt. Je kunt de actuele
-                            koersgrafiek al bekijken.
+                            Open de koersgrafiek en kies daarna Historische data
+                            om de oefening te starten.
                         </p>
                         <Link
                             href={chart}

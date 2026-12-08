@@ -1,9 +1,11 @@
 <?php
 
+use App\Http\Controllers\HomeController;
 use App\Http\Controllers\MarketChartController;
 use Illuminate\Support\Facades\Route;
 
-Route::inertia('/', 'welcome')->name('home');
+Route::get('/', HomeController::class)->name('home');
+Route::post('/demo/start', [HomeController::class, 'startDemo'])->name('demo.start');
 Route::get('/handelen', [MarketChartController::class, 'trading'])->name('market.trading');
 Route::get('/historische-data', [MarketChartController::class, 'history'])->name('market.history');
 Route::get('/grafiek', MarketChartController::class)->name('market.chart');

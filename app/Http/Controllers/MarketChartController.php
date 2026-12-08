@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\FetchBinanceMarketData;
 use App\MarketTimeframe;
 use App\ReplayPeriod;
+use App\TradingDemo;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -91,6 +92,7 @@ class MarketChartController extends Controller
             'selectedTimeframe' => $timeframe->value,
             'candleIntervalMilliseconds' => $timeframe->milliseconds(),
             'isReplay' => $isReplay,
+            'localDemoActive' => TradingDemo::isActive($request),
             'candles' => $isReplay ? [] : $this->fetchCandles($marketData, $symbol, $timeframe),
             'latestTrade' => $isReplay ? null : $this->fetchLatestTrade($marketData, $symbol),
         ]);

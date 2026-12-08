@@ -4,13 +4,14 @@ namespace Database\Seeders;
 
 use App\Models\User;
 use App\ReplayPeriod;
+use App\TradingDemo;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class TradingDemoSeeder extends Seeder
 {
-    public const string DEMO_EMAIL = 'demo@tradingtrainer.test';
+    public const string DEMO_EMAIL = TradingDemo::EMAIL;
 
     private const string STARTING_BALANCE_EUR = '10000.00';
 

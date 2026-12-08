@@ -1,0 +1,75 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 7 0 R /Resources << /Font << /F1 4 0 R /F2 5 0 R /F3 6 0 R >> >> /Annots [8 0 R 9 0 R] >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>
+endobj
+7 0 obj
+<< /Length 2222 >>
+stream
+0.91 0.95 0.98 rg 53 717 489 74 re f
+0.13 0.18 0.23 rg BT /F2 10 Tf 1 0 0 1 68 769 Tm (TRADINGTRAINER  /  KEUZEDEEL LINUX) Tj ET
+0.13 0.18 0.23 rg BT /F2 25 Tf 1 0 0 1 68 738 Tm (De demo lokaal openen) Tj ET
+0.13 0.18 0.23 rg BT /F1 11 Tf 1 0 0 1 53 692 Tm (Ticket #15   |   Kenji Tonnaer   |   8 december 2026) Tj ET
+0.13 0.18 0.23 rg BT /F2 13 Tf 1 0 0 1 53 650 Tm (Geteste omgeving) Tj ET
+0.13 0.18 0.23 rg BT /F1 11 Tf 1 0 0 1 53 630 Tm (Laravel Herd serveerde de React-app met MariaDB 11.4.13.) Tj ET
+0.13 0.18 0.23 rg BT /F1 11 Tf 1 0 0 1 53 614 Tm (De demogebruiker en oefenronde waren al klaargezet bij ticket #9.) Tj ET
+0.13 0.18 0.23 rg BT /F2 13 Tf 1 0 0 1 53 555 Tm (Route in de browser) Tj ET
+0.95 0.96 0.97 rg 53 427 489 108 re f
+0.13 0.18 0.23 rg BT /F1 11 Tf 1 0 0 1 65 512 Tm (1. Vanaf de homepage opent Start de lokale demo het scherm Handelen.) Tj ET
+0.13 0.18 0.23 rg BT /F1 11 Tf 1 0 0 1 65 489 Tm (2. Historische data opent met de aanduiding Lokale demo.) Tj ET
+0.13 0.18 0.23 rg BT /F1 11 Tf 1 0 0 1 65 473 Tm (    Nadat de koersdata is geladen, is Start simulatie beschikbaar.) Tj ET
+0.13 0.18 0.23 rg BT /F1 11 Tf 1 0 0 1 65 450 Tm (3. Op mobiel opent dezelfde knop de grafiek zonder horizontale scroll.) Tj ET
+0.13 0.18 0.23 rg BT /F2 13 Tf 1 0 0 1 53 391 Tm (Controle van de demogebruiker) Tj ET
+0.13 0.18 0.23 rg BT /F1 11 Tf 1 0 0 1 53 371 Tm (De browsersessie gebruikt de bestaande demogebruiker. Een nieuwe) Tj ET
+0.13 0.18 0.23 rg BT /F1 11 Tf 1 0 0 1 53 355 Tm (start hergebruikt de oefenronde. Een gewone aanmelding blijft actief.) Tj ET
+0.13 0.18 0.23 rg BT /F1 11 Tf 1 0 0 1 53 339 Tm (Het startverzoek werkt alleen vanuit de lokale omgeving op deze laptop.) Tj ET
+0.13 0.18 0.23 rg BT /F2 13 Tf 1 0 0 1 53 285 Tm (Automatische controles) Tj ET
+0.13 0.18 0.23 rg BT /F1 11 Tf 1 0 0 1 53 265 Tm (95 Pest-tests en 7 Vitest-tests zijn geslaagd. De codeopmaak, de) Tj ET
+0.13 0.18 0.23 rg BT /F1 11 Tf 1 0 0 1 53 249 Tm (TypeScript-controle en het bouwen van de React-app zijn geslaagd.) Tj ET
+0.76 0.81 0.87 RG 53 128 m 542 128 l S
+0.13 0.31 0.50 rg BT /F1 11 Tf 1 0 0 1 53 106 Tm (Ticket #15 op GitHub) Tj ET
+0.13 0.31 0.50 rg BT /F1 11 Tf 1 0 0 1 191 106 Tm (Wijzigingen op GitHub) Tj ET
+endstream
+endobj
+8 0 obj
+<< /Type /Annot /Subtype /Link /Rect [53 102 159 120] /Border [0 0 0] /A << /S /URI /URI (https://github.com/KenjiTonnaer/tradingtrainer/issues/15) >> >>
+endobj
+9 0 obj
+<< /Type /Annot /Subtype /Link /Rect [191 102 316 120] /Border [0 0 0] /A << /S /URI /URI (https://github.com/KenjiTonnaer/tradingtrainer/compare/main...local-trading-demo) >> >>
+endobj
+10 0 obj
+<< /Title (TradingTrainer - Ticket 15 - Testbewijs) /Author (Kenji Tonnaer) >>
+endobj
+xref
+0 11
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000121 00000 n 
+0000000289 00000 n 
+0000000386 00000 n 
+0000000488 00000 n 
+0000000583 00000 n 
+0000002857 00000 n 
+0000003026 00000 n 
+0000003220 00000 n 
+trailer
+<< /Size 11 /Root 1 0 R /Info 10 0 R >>
+startxref
+3315
+%%EOF
