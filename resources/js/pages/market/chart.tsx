@@ -35,6 +35,7 @@ type ChartProps = {
     candles: CandlestickData<UTCTimestamp>[];
     latestTrade: LatestTrade | null;
     isReplay: boolean;
+    localDemoActive: boolean;
 };
 
 const chartOptionClassName =
@@ -335,6 +336,7 @@ function MarketChartView({
     candles: initialCandles,
     latestTrade,
     isReplay,
+    localDemoActive,
 }: ChartProps) {
     const chartContainer = useRef<HTMLDivElement>(null);
     const chartInstance = useRef<{
@@ -530,6 +532,11 @@ function MarketChartView({
                             Historische data
                         </Link>
                     </nav>
+                    {localDemoActive && (
+                        <span className="pb-2 text-sm text-[#a6ceff] sm:ms-auto sm:pb-0">
+                            Lokale demo
+                        </span>
+                    )}
                 </div>
             </header>
             <main className="min-w-0 px-4 pt-5 pb-10 sm:px-8 lg:px-10">
