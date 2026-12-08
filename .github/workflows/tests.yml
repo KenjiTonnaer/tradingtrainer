@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - verify-local-trading-demo
   pull_request:
 
 permissions:
