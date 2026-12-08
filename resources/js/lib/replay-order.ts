@@ -35,11 +35,13 @@ export function previewReplayOrder(amount: string, closingPrice: string) {
 }
 
 export function formatOrderDecimal(
-    value: bigint,
+    value: bigint | string,
     places: number,
     minPlaces: number,
 ) {
-    const digits = value.toString().padStart(places + 1, '0');
+    const scaledValue =
+        typeof value === 'string' ? scaledInteger(value, places) : value;
+    const digits = scaledValue.toString().padStart(places + 1, '0');
     const whole = BigInt(digits.slice(0, -places)).toLocaleString('nl-NL');
     const fraction = digits
         .slice(-places)
