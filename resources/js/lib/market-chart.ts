@@ -15,6 +15,7 @@ export type ReplayPeriod = {
     endTime: number;
     intervalSeconds: number;
     candles: MarketCandle[];
+    closingPrices: string[];
 };
 
 type MarketChartState = {

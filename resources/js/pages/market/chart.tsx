@@ -15,6 +15,7 @@ import type {
 } from 'lightweight-charts';
 import { useEffect, useRef, useState } from 'react';
 import { useLiveCandles } from '@/hooks/use-live-candles';
+import { ReplayOrderForm } from '@/components/replay-order-form';
 import { useMarketReplay } from '@/hooks/use-market-replay';
 import { replaySpeeds, toClosingPrices } from '@/lib/market-chart';
 import { home } from '@/routes';
@@ -36,6 +37,7 @@ type ChartProps = {
     latestTrade: LatestTrade | null;
     isReplay: boolean;
     localDemoActive: boolean;
+    replaySessionId: number | null;
 };
 
 const chartOptionClassName =
@@ -337,6 +339,7 @@ function MarketChartView({
     latestTrade,
     isReplay,
     localDemoActive,
+    replaySessionId,
 }: ChartProps) {
     const chartContainer = useRef<HTMLDivElement>(null);
     const chartInstance = useRef<{
@@ -698,118 +701,156 @@ function MarketChartView({
                     </div>
                 </div>
 
-                <section
-                    aria-label={`${pairLabel}-koersgrafiek`}
-                    className="overflow-hidden rounded-xl border border-[#2b3d54] bg-[#111a26]"
+                <div
+                    className={
+                        replaySessionId !== null
+                            ? 'grid gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]'
+                            : undefined
+                    }
                 >
-                    {lastCandle ? (
-                        <>
-                            <div
-                                ref={chartContainer}
-                                role="img"
-                                aria-label={
-                                    chartType === 'candles'
-                                        ? 'Candlestickgrafiek met openings- en slotkoersen, hoogste en laagste koers'
-                                        : 'Lijngrafiek met slotkoersen'
-                                }
-                                className="h-72 w-full sm:h-[clamp(24rem,55vh,48rem)]"
-                            />
-                            <div className="border-t border-[#2b3d54] p-4 sm:p-5">
-                                <p className="text-sm text-[#a9bbd1]">
-                                    Laatste candle geopend op{' '}
-                                    <time
-                                        dateTime={new Date(
-                                            lastCandle.time * 1000,
-                                        ).toISOString()}
-                                        className="text-[#a6ceff]"
-                                    >
-                                        {candleDateTime.format(
-                                            lastCandle.time * 1000,
-                                        )}
-                                    </time>
-                                </p>
-                                {!isReplay && live.isStale && (
-                                    <p
-                                        role="status"
-                                        className="mt-1 text-xs text-[#ffc784]"
-                                    >
-                                        Candles mogelijk verouderd.
+                    <section
+                        aria-label={`${pairLabel}-koersgrafiek`}
+                        className="min-w-0 overflow-hidden rounded-xl border border-[#2b3d54] bg-[#111a26]"
+                    >
+                        {lastCandle ? (
+                            <>
+                                <div
+                                    ref={chartContainer}
+                                    role="img"
+                                    aria-label={
+                                        chartType === 'candles'
+                                            ? 'Candlestickgrafiek met openings- en slotkoersen, hoogste en laagste koers'
+                                            : 'Lijngrafiek met slotkoersen'
+                                    }
+                                    className="h-72 w-full sm:h-[clamp(24rem,55vh,48rem)]"
+                                />
+                                <div className="border-t border-[#2b3d54] p-4 sm:p-5">
+                                    <p className="text-sm text-[#a9bbd1]">
+                                        Laatste candle geopend op{' '}
+                                        <time
+                                            dateTime={new Date(
+                                                lastCandle.time * 1000,
+                                            ).toISOString()}
+                                            className="text-[#a6ceff]"
+                                        >
+                                            {candleDateTime.format(
+                                                lastCandle.time * 1000,
+                                            )}
+                                        </time>
+                                    </p>
+                                    {!isReplay && live.isStale && (
+                                        <p
+                                            role="status"
+                                            className="mt-1 text-xs text-[#ffc784]"
+                                        >
+                                            Candles mogelijk verouderd.
+                                        </p>
+                                    )}
+                                    <dl className="mt-3 grid grid-cols-2 gap-3 text-sm tabular-nums sm:grid-cols-4">
+                                        <div>
+                                            <dt className="text-[#a9bbd1]">
+                                                Open
+                                            </dt>
+                                            <dd>
+                                                {euro.format(lastCandle.open)}
+                                            </dd>
+                                        </div>
+                                        <div>
+                                            <dt className="text-[#a9bbd1]">
+                                                Hoog
+                                            </dt>
+                                            <dd>
+                                                {euro.format(lastCandle.high)}
+                                            </dd>
+                                        </div>
+                                        <div>
+                                            <dt className="text-[#a9bbd1]">
+                                                Laag
+                                            </dt>
+                                            <dd>
+                                                {euro.format(lastCandle.low)}
+                                            </dd>
+                                        </div>
+                                        <div>
+                                            <dt className="text-[#a9bbd1]">
+                                                Slot
+                                            </dt>
+                                            <dd>
+                                                {euro.format(lastCandle.close)}
+                                            </dd>
+                                        </div>
+                                    </dl>
+                                </div>
+                            </>
+                        ) : isReplay ? (
+                            <div className="grid h-72 place-content-center p-5 text-center sm:h-[clamp(24rem,55vh,48rem)]">
+                                {replay.status === 'loading' && (
+                                    <p role="status">
+                                        Historische koersdata laden…
                                     </p>
                                 )}
-                                <dl className="mt-3 grid grid-cols-2 gap-3 text-sm tabular-nums sm:grid-cols-4">
-                                    <div>
-                                        <dt className="text-[#a9bbd1]">Open</dt>
-                                        <dd>{euro.format(lastCandle.open)}</dd>
-                                    </div>
-                                    <div>
-                                        <dt className="text-[#a9bbd1]">Hoog</dt>
-                                        <dd>{euro.format(lastCandle.high)}</dd>
-                                    </div>
-                                    <div>
-                                        <dt className="text-[#a9bbd1]">Laag</dt>
-                                        <dd>{euro.format(lastCandle.low)}</dd>
-                                    </div>
-                                    <div>
-                                        <dt className="text-[#a9bbd1]">Slot</dt>
-                                        <dd>{euro.format(lastCandle.close)}</dd>
-                                    </div>
-                                </dl>
-                            </div>
-                        </>
-                    ) : isReplay ? (
-                        <div className="grid h-72 place-content-center p-5 text-center sm:h-[clamp(24rem,55vh,48rem)]">
-                            {replay.status === 'loading' && (
-                                <p role="status">
-                                    Historische koersdata laden…
-                                </p>
-                            )}
-                            {replay.status === 'failed' && (
-                                <>
-                                    <p role="status">
-                                        Historische koersdata is tijdelijk niet
-                                        beschikbaar.
+                                {replay.status === 'failed' && (
+                                    <>
+                                        <p role="status">
+                                            Historische koersdata is tijdelijk
+                                            niet beschikbaar.
+                                        </p>
+                                        <button
+                                            type="button"
+                                            onClick={replay.retry}
+                                            className="mt-3 cursor-pointer font-medium text-[#a6ceff] underline underline-offset-4"
+                                        >
+                                            Opnieuw proberen
+                                        </button>
+                                    </>
+                                )}
+                                {replay.status === 'ready' && (
+                                    <p className="text-[#a9bbd1]">
+                                        {replay.isPlaying
+                                            ? 'Wachten op de eerste afgeronde candle…'
+                                            : replay.isPaused
+                                              ? 'De eerste candle is nog niet afgerond.'
+                                              : 'Start om de eerste candles te zien.'}
                                     </p>
-                                    <button
-                                        type="button"
-                                        onClick={replay.retry}
-                                        className="mt-3 cursor-pointer font-medium text-[#a6ceff] underline underline-offset-4"
-                                    >
-                                        Opnieuw proberen
-                                    </button>
-                                </>
-                            )}
-                            {replay.status === 'ready' && (
-                                <p className="text-[#a9bbd1]">
-                                    {replay.isPlaying
-                                        ? 'Wachten op de eerste afgeronde candle…'
-                                        : replay.isPaused
-                                          ? 'De eerste candle is nog niet afgerond.'
-                                          : 'Start om de eerste candles te zien.'}
+                                )}
+                            </div>
+                        ) : (
+                            <div className="p-5 sm:p-8">
+                                <p role="status">
+                                    Candles voor dit tijdframe zijn tijdelijk
+                                    niet beschikbaar.
                                 </p>
-                            )}
-                        </div>
-                    ) : (
-                        <div className="p-5 sm:p-8">
-                            <p role="status">
-                                Candles voor dit tijdframe zijn tijdelijk niet
-                                beschikbaar.
-                            </p>
-                            <Link
-                                href={chartPage({
-                                    query: {
-                                        pair: selectedPair,
-                                        timeframe: selectedTimeframe,
-                                    },
-                                })}
-                                preserveScroll
-                                preserveState
-                                className="mt-3 inline-block font-medium text-[#a6ceff] underline underline-offset-4"
-                            >
-                                Opnieuw proberen
-                            </Link>
-                        </div>
+                                <Link
+                                    href={chartPage({
+                                        query: {
+                                            pair: selectedPair,
+                                            timeframe: selectedTimeframe,
+                                        },
+                                    })}
+                                    preserveScroll
+                                    preserveState
+                                    className="mt-3 inline-block font-medium text-[#a6ceff] underline underline-offset-4"
+                                >
+                                    Opnieuw proberen
+                                </Link>
+                            </div>
+                        )}
+                    </section>
+                    {replaySessionId !== null && (
+                        <ReplayOrderForm
+                            sessionId={replaySessionId}
+                            pair={selectedPair}
+                            pairLabel={pairLabel}
+                            timeframe={selectedTimeframe}
+                            replayTime={replay.currentTime}
+                            closingPrice={
+                                replay.period?.closingPrices[
+                                    replay.candles.length - 1
+                                ] ?? null
+                            }
+                        />
                     )}
-                </section>
+                </div>
 
                 <p className="mt-3 text-xs text-[#a9bbd1]">
                     TradingView Lightweight Charts™ · Copyright © 2025{' '}

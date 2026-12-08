@@ -28,6 +28,17 @@ final class TradingDemo
         return $id === null ? null : (int) $id;
     }
 
+    public static function openSessionId(int $userId): ?int
+    {
+        $id = DB::table('simulation_sessions')
+            ->where('user_id', $userId)
+            ->whereNull('closed_at')
+            ->orderByDesc('id')
+            ->value('id');
+
+        return $id === null ? null : (int) $id;
+    }
+
     public static function isActive(Request $request): bool
     {
         $userId = $request->session()->get(self::SESSION_KEY);

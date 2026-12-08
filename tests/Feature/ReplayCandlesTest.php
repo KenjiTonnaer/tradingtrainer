@@ -3,6 +3,7 @@
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
+use Inertia\Inertia;
 use Inertia\Testing\AssertableInertia;
 
 function replayTestCandles(int $count, int $interval, int $startTime = 1_722_808_800_000): array
@@ -32,6 +33,8 @@ test('loads the same historical day for each replay timeframe', function (string
         ->assertJsonPath('endTime', 1_722_895_200)
         ->assertJsonPath('intervalSeconds', $interval)
         ->assertJsonCount($count, 'candles')
+        ->assertJsonCount($count, 'closingPrices')
+        ->assertJsonPath('closingPrices.0', '50100.75')
         ->assertJsonPath('candles.0', [
             'time' => 1_722_808_800,
             'open' => 50000.25,
@@ -92,6 +95,9 @@ test('returns a service unavailable response if Binance cannot be reached', func
 });
 
 test('opens the historical chart without requesting live prices', function (string $routeName, array $query) {
+    $this->withoutVite();
+    Inertia::disableSsr();
+
     Http::preventStrayRequests();
     Http::fake([]);
 

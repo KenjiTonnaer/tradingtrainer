@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\FetchBinanceMarketData;
+use App\MarketPair;
 use App\MarketTimeframe;
 use App\ReplayPeriod;
 use App\TradingDemo;
@@ -15,11 +16,6 @@ use UnexpectedValueException;
 
 class MarketChartController extends Controller
 {
-    private const array PAIRS = [
-        'BTCEUR' => 'BTC/EUR',
-        'ETHEUR' => 'ETH/EUR',
-    ];
-
     private const int HISTORY_MILLISECONDS = 86_400_000;
 
     public function __invoke(Request $request, FetchBinanceMarketData $marketData): Response
@@ -74,6 +70,7 @@ class MarketChartController extends Controller
             'endTime' => intdiv($endTime, 1000),
             'intervalSeconds' => intdiv($timeframe->milliseconds(), 1000),
             'candles' => $this->formatCandles($rows),
+            'closingPrices' => array_column($rows, 4),
         ]);
     }
 
@@ -82,8 +79,10 @@ class MarketChartController extends Controller
         $symbol = $this->selectedPair($request);
         $timeframe = $this->selectedTimeframe($request);
 
+        $localDemoActive = TradingDemo::isActive($request);
+
         return Inertia::render('market/chart', [
-            'pairs' => self::PAIRS,
+            'pairs' => MarketPair::LABELS,
             'selectedPair' => $symbol,
             'timeframes' => array_map(fn (MarketTimeframe $option): array => [
                 'value' => $option->value,
@@ -92,7 +91,10 @@ class MarketChartController extends Controller
             'selectedTimeframe' => $timeframe->value,
             'candleIntervalMilliseconds' => $timeframe->milliseconds(),
             'isReplay' => $isReplay,
-            'localDemoActive' => TradingDemo::isActive($request),
+            'localDemoActive' => $localDemoActive,
+            'replaySessionId' => $isReplay && $localDemoActive
+                ? TradingDemo::openSessionId((int) $request->session()->get(TradingDemo::SESSION_KEY))
+                : null,
             'candles' => $isReplay ? [] : $this->fetchCandles($marketData, $symbol, $timeframe),
             'latestTrade' => $isReplay ? null : $this->fetchLatestTrade($marketData, $symbol),
         ]);
@@ -139,7 +141,7 @@ class MarketChartController extends Controller
     {
         $symbol = $request->query('pair', 'BTCEUR');
 
-        abort_unless(is_string($symbol) && isset(self::PAIRS[$symbol]), 404);
+        abort_unless(is_string($symbol) && isset(MarketPair::LABELS[$symbol]), 404);
 
         return $symbol;
     }
