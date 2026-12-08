@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\FetchBinanceMarketData;
 use App\MarketTimeframe;
-use DateTimeImmutable;
+use App\ReplayPeriod;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -20,8 +20,6 @@ class MarketChartController extends Controller
     ];
 
     private const int HISTORY_MILLISECONDS = 86_400_000;
-
-    private const string REPLAY_START = '2024-08-05T00:00:00+02:00';
 
     public function __invoke(Request $request, FetchBinanceMarketData $marketData): Response
     {
@@ -56,8 +54,9 @@ class MarketChartController extends Controller
     {
         $symbol = $this->selectedPair($request);
         $timeframe = $this->selectedTimeframe($request);
-        $startTime = (new DateTimeImmutable(self::REPLAY_START))->getTimestamp() * 1000;
-        $endTime = $startTime + self::HISTORY_MILLISECONDS;
+        [$start, $end] = ReplayPeriod::bounds();
+        $startTime = $start->getTimestamp() * 1000;
+        $endTime = $end->getTimestamp() * 1000;
 
         try {
             $rows = $marketData->historicalCandles($symbol, $timeframe, $startTime, $endTime);
