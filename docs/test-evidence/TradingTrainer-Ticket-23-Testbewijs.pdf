@@ -1,0 +1,80 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 7 0 R /Resources << /Font << /F1 4 0 R /F2 5 0 R /F3 6 0 R >> >> /Annots [8 0 R 9 0 R] >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>
+endobj
+7 0 obj
+<< /Length 2685 >>
+stream
+0.91 0.95 0.98 rg 53 717 489 74 re f
+0.13 0.18 0.23 rg BT /F2 10 Tf 1 0 0 1 68 769 Tm (TRADINGTRAINER  /  KEUZEDEEL LINUX) Tj ET
+0.13 0.18 0.23 rg BT /F2 23 Tf 1 0 0 1 68 738 Tm (Databaseschema na de migraties) Tj ET
+0.13 0.18 0.23 rg BT /F1 11 Tf 1 0 0 1 53 692 Tm (Ticket #23   |   Kenji Tonnaer   |   8 december 2026) Tj ET
+0.13 0.18 0.23 rg BT /F2 13 Tf 1 0 0 1 53 650 Tm (Wat ik heb gecontroleerd) Tj ET
+0.13 0.18 0.23 rg BT /F1 11 Tf 1 0 0 1 53 630 Tm (Met Herd heb ik de drie migraties en de demo-seeder op de lokale) Tj ET
+0.13 0.18 0.23 rg BT /F1 11 Tf 1 0 0 1 53 614 Tm (MariaDB 11.4.13 uitgevoerd. GitHub Actions heeft dezelfde migraties) Tj ET
+0.13 0.18 0.23 rg BT /F1 11 Tf 1 0 0 1 53 598 Tm (op MariaDB 11.4.14 gedraaid en de drie tabeldefinities uitgelezen.) Tj ET
+0.13 0.18 0.23 rg BT /F2 13 Tf 1 0 0 1 53 550 Tm (Uitkomst per tabel) Tj ET
+0.95 0.96 0.97 rg 53 397 489 135 re f
+0.13 0.18 0.23 rg BT /F2 11 Tf 1 0 0 1 65 509 Tm (simulation_sessions) Tj ET
+0.13 0.18 0.23 rg BT /F1 11 Tf 1 0 0 1 65 492 Tm (Verwijst naar users. Beide saldobedragen worden tot op de cent opgeslagen.) Tj ET
+0.13 0.18 0.23 rg BT /F2 11 Tf 1 0 0 1 65 466 Tm (holdings) Tj ET
+0.13 0.18 0.23 rg BT /F1 11 Tf 1 0 0 1 65 449 Tm (Verwijst naar een oefenronde. Per handelspaar is \351\351n bezitsrij mogelijk.) Tj ET
+0.13 0.18 0.23 rg BT /F2 11 Tf 1 0 0 1 65 423 Tm (orders) Tj ET
+0.13 0.18 0.23 rg BT /F1 11 Tf 1 0 0 1 65 406 Tm (Unieke ordersleutel per ronde. Index voor tijdstip en volgorde per ronde.) Tj ET
+0.13 0.18 0.23 rg BT /F2 13 Tf 1 0 0 1 53 367 Tm (Wat is vastgelegd) Tj ET
+0.13 0.18 0.23 rg BT /F1 11 Tf 1 0 0 1 53 347 Tm (De drie verwijzende sleutels gebruiken ON DELETE CASCADE. Het) Tj ET
+0.13 0.18 0.23 rg BT /F1 11 Tf 1 0 0 1 53 331 Tm (schema vermeldt ook dat de grafiek en de seeder dezelfde UTC-periode) Tj ET
+0.13 0.18 0.23 rg BT /F1 11 Tf 1 0 0 1 53 315 Tm (gebruiken. Orderverwerking \050#10\051 en een ronde herstarten \050#20\051 zijn) Tj ET
+0.13 0.18 0.23 rg BT /F1 11 Tf 1 0 0 1 53 299 Tm (uitgewerkt als ontwerp voor de volgende bouwstappen.) Tj ET
+0.13 0.18 0.23 rg BT /F2 13 Tf 1 0 0 1 53 251 Tm (Testresultaat) Tj ET
+0.13 0.18 0.23 rg BT /F1 11 Tf 1 0 0 1 53 231 Tm (Drie seedertests op MariaDB zijn geslaagd, met 13 controles \050assertions\051.) Tj ET
+0.13 0.18 0.23 rg BT /F1 11 Tf 1 0 0 1 53 215 Tm (Twee uitvoeringen van de seeder gaven \351\351n oefenronde met \200 10.000,00) Tj ET
+0.13 0.18 0.23 rg BT /F1 11 Tf 1 0 0 1 53 199 Tm (en zonder bezit of orders.) Tj ET
+0.76 0.81 0.87 RG 53 128 m 542 128 l S
+0.13 0.31 0.50 rg BT /F1 11 Tf 1 0 0 1 53 106 Tm (Ticket #23 op GitHub) Tj ET
+0.13 0.31 0.50 rg BT /F1 11 Tf 1 0 0 1 191 106 Tm (MariaDB-controle) Tj ET
+endstream
+endobj
+8 0 obj
+<< /Type /Annot /Subtype /Link /Rect [53 102 159 120] /Border [0 0 0] /A << /S /URI /URI (https://github.com/KenjiTonnaer/tradingtrainer/issues/23) >> >>
+endobj
+9 0 obj
+<< /Type /Annot /Subtype /Link /Rect [191 102 316 120] /Border [0 0 0] /A << /S /URI /URI (https://github.com/KenjiTonnaer/tradingtrainer/actions/runs/48022406600) >> >>
+endobj
+10 0 obj
+<< /Title (TradingTrainer - Ticket 23 - Testbewijs) /Author (Kenji Tonnaer) >>
+endobj
+xref
+0 11
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000121 00000 n 
+0000000289 00000 n 
+0000000386 00000 n 
+0000000488 00000 n 
+0000000583 00000 n 
+0000003320 00000 n 
+0000003489 00000 n 
+0000003674 00000 n 
+trailer
+<< /Size 11 /Root 1 0 R /Info 10 0 R >>
+startxref
+3769
+%%EOF
