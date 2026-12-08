@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\FetchBinanceMarketData;
+use App\Actions\LoadReplayAccount;
 use App\MarketPair;
 use App\MarketTimeframe;
 use App\ReplayPeriod;
@@ -17,6 +18,8 @@ use UnexpectedValueException;
 class MarketChartController extends Controller
 {
     private const int HISTORY_MILLISECONDS = 86_400_000;
+
+    public function __construct(private LoadReplayAccount $loadReplayAccount) {}
 
     public function __invoke(Request $request, FetchBinanceMarketData $marketData): Response
     {
@@ -80,6 +83,8 @@ class MarketChartController extends Controller
         $timeframe = $this->selectedTimeframe($request);
 
         $localDemoActive = TradingDemo::isActive($request);
+        $userId = (int) $request->session()->get(TradingDemo::SESSION_KEY);
+        $replaySessionId = $isReplay && $localDemoActive ? TradingDemo::openSessionId($userId) : null;
 
         return Inertia::render('market/chart', [
             'pairs' => MarketPair::LABELS,
@@ -92,9 +97,10 @@ class MarketChartController extends Controller
             'candleIntervalMilliseconds' => $timeframe->milliseconds(),
             'isReplay' => $isReplay,
             'localDemoActive' => $localDemoActive,
-            'replaySessionId' => $isReplay && $localDemoActive
-                ? TradingDemo::openSessionId((int) $request->session()->get(TradingDemo::SESSION_KEY))
-                : null,
+            'replaySessionId' => $replaySessionId,
+            'replayAccount' => $replaySessionId === null
+                ? null
+                : $this->loadReplayAccount->handle($userId, $replaySessionId, $symbol),
             'candles' => $isReplay ? [] : $this->fetchCandles($marketData, $symbol, $timeframe),
             'latestTrade' => $isReplay ? null : $this->fetchLatestTrade($marketData, $symbol),
         ]);

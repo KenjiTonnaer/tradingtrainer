@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\LoadReplayAccount;
 use App\Actions\PlaceReplayOrder;
 use App\MarketPair;
 use App\MarketTimeframe;
@@ -12,7 +13,7 @@ use Illuminate\Validation\Rule;
 
 class ReplayOrderController extends Controller
 {
-    public function store(Request $request, PlaceReplayOrder $placeOrder): JsonResponse
+    public function store(Request $request, PlaceReplayOrder $placeOrder, LoadReplayAccount $loadReplayAccount): JsonResponse
     {
         abort_unless(TradingDemo::isActive($request), 404);
 
@@ -29,15 +30,22 @@ class ReplayOrderController extends Controller
             'replay_time.*' => 'Start de simulatie en wacht op een afgeronde candle.',
         ]);
 
-        return response()->json(['order' => $placeOrder->handle(
-            (int) $request->session()->get(TradingDemo::SESSION_KEY),
-            (int) $data['session_id'],
+        $userId = (int) $request->session()->get(TradingDemo::SESSION_KEY);
+        $sessionId = (int) $data['session_id'];
+        $order = $placeOrder->handle(
+            $userId,
+            $sessionId,
             strtolower($data['client_order_id']),
             $data['pair'],
             MarketTimeframe::from($data['timeframe']),
             $data['side'],
             $data['amount'],
             (int) $data['replay_time'],
-        )]);
+        );
+
+        return response()->json([
+            'order' => $order,
+            'account' => $loadReplayAccount->handle($userId, $sessionId, $data['pair']),
+        ]);
     }
 }

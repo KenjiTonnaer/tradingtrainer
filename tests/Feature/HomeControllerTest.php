@@ -33,7 +33,9 @@ test('starts the local trading demo with the seeded user and retains it across c
 
     $this->get(route('market.history'))
         ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->where('localDemoActive', false));
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('localDemoActive', false)
+            ->where('replayAccount', null));
 
     $this->post(route('demo.start'), ['user_id' => 999])
         ->assertRedirect(route('market.trading'))
@@ -43,13 +45,19 @@ test('starts the local trading demo with the seeded user and retains it across c
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page->component('market/chart')
             ->where('localDemoActive', true)
-            ->where('isReplay', false));
+            ->where('isReplay', false)
+            ->where('replayAccount', null));
 
     $this->get(route('market.history'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->where('localDemoActive', true)
-            ->where('isReplay', true));
+            ->where('isReplay', true)
+            ->where('replayAccount', [
+                'cashBalanceEur' => '10000.00',
+                'heldQuantity' => '0.000000000000',
+                'orders' => [],
+            ]));
 
     $this->post(route('demo.start'))
         ->assertRedirect(route('market.trading'))
@@ -89,7 +97,9 @@ test('asks for the demo seeder when no demo round exists', function () {
     $this->withSession(['trading_demo_user_id' => $demo->id])
         ->get(route('market.history'))
         ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->where('localDemoActive', false));
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('localDemoActive', false)
+            ->where('replayAccount', null));
 
     $this->post(route('demo.start'))
         ->assertRedirect(route('home'))
@@ -114,7 +124,9 @@ test('keeps starting the demo restricted to local loopback requests', function (
     $this->withSession(['trading_demo_user_id' => 999])
         ->get(route('market.history'))
         ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->where('localDemoActive', false));
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('localDemoActive', false)
+            ->where('replayAccount', null));
 })->with([
     'production on loopback' => ['production', '127.0.0.1'],
     'local from the network' => ['local', '192.0.2.10'],

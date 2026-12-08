@@ -6,6 +6,7 @@ import {
     normalizeOrderAmount,
     previewReplayOrder,
 } from '@/lib/replay-order';
+import type { ReplayAccount } from '@/lib/replay-order';
 import { store } from '@/routes/market/replay-orders';
 
 type Side = 'buy' | 'sell';
@@ -22,6 +23,7 @@ type OrderRequest = {
 
 type OrderResponse = {
     order: { side: Side; quantity: string; total_eur: string };
+    account: ReplayAccount | null;
 };
 
 const candleCloseTime = new Intl.DateTimeFormat('nl-NL', {
@@ -50,6 +52,8 @@ export function ReplayOrderForm({
     timeframe,
     replayTime,
     closingPrice,
+    account,
+    onAccountUpdated,
 }: {
     sessionId: number;
     pair: string;
@@ -57,6 +61,8 @@ export function ReplayOrderForm({
     timeframe: string;
     replayTime: number | null;
     closingPrice: string | null;
+    account: ReplayAccount;
+    onAccountUpdated: (account: ReplayAccount | null) => void;
 }) {
     const amountId = useId();
     const amountErrorId = amountId + '-error';
@@ -118,7 +124,11 @@ export function ReplayOrderForm({
 
         try {
             await form.post(store.url(), {
-                onSuccess: ({ order: placedOrder }) => {
+                onSuccess: ({
+                    order: placedOrder,
+                    account: updatedAccount,
+                }) => {
+                    onAccountUpdated(updatedAccount);
                     const quantity = formatOrderDecimal(
                         placedOrder.quantity,
                         12,
@@ -194,6 +204,20 @@ export function ReplayOrderForm({
             <h2 id={amountId + '-heading'} className="text-lg font-semibold">
                 Virtuele order
             </h2>
+            <dl className="mt-4 space-y-2 border-b border-[#2b3d54] pb-3 text-sm tabular-nums">
+                <div className="flex flex-wrap justify-between gap-x-3">
+                    <dt className="text-[#a9bbd1]">Beschikbaar saldo</dt>
+                    <dd>
+                        € {formatOrderDecimal(account.cashBalanceEur, 2, 2)}
+                    </dd>
+                </div>
+                <div className="flex flex-wrap justify-between gap-x-3">
+                    <dt className="text-[#a9bbd1]">In bezit</dt>
+                    <dd>
+                        {formatOrderDecimal(account.heldQuantity, 12, 0)} {coin}
+                    </dd>
+                </div>
+            </dl>
             <form onSubmit={submit} className="mt-4 space-y-4">
                 <fieldset
                     disabled={pending !== null}

@@ -1,3 +1,16 @@
+export type ReplayAccount = {
+    cashBalanceEur: string;
+    heldQuantity: string;
+    orders: {
+        id: number;
+        pair: string;
+        side: 'buy' | 'sell';
+        quantity: string;
+        totalEur: string;
+        marketAt: string;
+    }[];
+};
+
 const coinScale = 1_000_000_000_000n;
 const priceScale = coinScale;
 

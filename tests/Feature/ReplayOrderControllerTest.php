@@ -5,6 +5,9 @@ use App\TradingDemo;
 use Database\Seeders\TradingDemoSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+use Inertia\Inertia;
+use Inertia\Testing\AssertableInertia as Assert;
 
 function demoOrderPayload(): array
 {
@@ -37,6 +40,9 @@ beforeEach(function () {
 });
 
 test('buys and sells at the last completed candle and stores the changes together', function () {
+    $this->withoutVite()->freezeTime();
+    Inertia::disableSsr();
+
     Http::fake([
         'https://data-api.binance.vision/api/v3/klines?symbol=BTCEUR&interval=1h&limit=1&startTime=1722808800000&endTime=1722812399999' => Http::response([orderCandle(1_722_808_800_000, '60000.00000000')]),
         'https://data-api.binance.vision/api/v3/klines?symbol=BTCEUR&interval=1h&limit=1&startTime=1722812400000&endTime=1722815999999' => Http::response([orderCandle(1_722_812_400_000, '62000.00000000')]),
@@ -48,7 +54,10 @@ test('buys and sells at the last completed candle and stores the changes togethe
         ->assertOk()
         ->assertJsonPath('order.quantity', '0.002000000000')
         ->assertJsonPath('order.price_eur', '60000.000000000000')
-        ->assertJsonPath('order.total_eur', '120.00');
+        ->assertJsonPath('order.total_eur', '120.00')
+        ->assertJsonPath('account.cashBalanceEur', '9880.00')
+        ->assertJsonPath('account.heldQuantity', '0.002000000000')
+        ->assertJsonPath('account.orders.0.side', 'buy');
     $this->assertDatabaseHas('simulation_sessions', ['id' => $payload['session_id'], 'cash_balance_eur' => '9880.00']);
 
     $sale = [
@@ -59,11 +68,29 @@ test('buys and sells at the last completed candle and stores the changes togethe
         'replay_time' => 1_722_817_800,
     ];
 
-    $this->postJson($url, $sale)
+    $account = $this->postJson($url, $sale)
         ->assertOk()
         ->assertJsonPath('order.quantity', '0.001000000000')
         ->assertJsonPath('order.price_eur', '62000.000000000000')
-        ->assertJsonPath('order.total_eur', '62.00');
+        ->assertJsonPath('order.total_eur', '62.00')
+        ->assertJsonPath('account.cashBalanceEur', '9942.00')
+        ->assertJsonPath('account.heldQuantity', '0.001000000000')
+        ->assertJsonCount(2, 'account.orders')
+        ->assertJsonPath('account.orders.0.side', 'sell')
+        ->assertJsonPath('account.orders.0.marketAt', '2024-08-05T00:00:00+00:00')
+        ->assertJsonPath('account.orders.0.quantity', '0.001000000000')
+        ->assertJsonPath('account.orders.0.totalEur', '62.00')
+        ->assertJsonPath('account.orders.1.side', 'buy')
+        ->json('account');
+
+    $this->get(route('market.history', ['pair' => 'BTCEUR']))
+        ->assertInertia(fn (Assert $page) => $page->where('replayAccount', $account));
+
+    $this->get(route('market.history', ['pair' => 'ETHEUR']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('replayAccount.cashBalanceEur', '9942.00')
+            ->where('replayAccount.heldQuantity', '0.000000000000')
+            ->where('replayAccount.orders', $account['orders']));
 
     $this->assertDatabaseHas('holdings', ['simulation_session_id' => $payload['session_id'], 'symbol' => 'BTCEUR', 'quantity' => '0.001']);
     $this->assertDatabaseHas('orders', ['client_order_id' => $sale['client_order_id'], 'side' => 'sell', 'market_at' => '2024-08-05 00:00:00']);
@@ -143,4 +170,48 @@ test('keeps the round unchanged when Binance is unavailable', function () {
     $this->assertDatabaseEmpty('holdings');
     $this->assertDatabaseEmpty('orders');
     $this->assertDatabaseHas('simulation_sessions', ['id' => $payload['session_id'], 'cash_balance_eur' => '10000.00']);
+});
+
+test('shows only the ten most recent orders from the active round', function () {
+    $this->withoutVite();
+    Inertia::disableSsr();
+
+    $activeId = demoOrderPayload()['session_id'];
+    $activeRound = (array) DB::table('simulation_sessions')->find($activeId);
+    unset($activeRound['id']);
+    $previousId = DB::table('simulation_sessions')->insertGetId([
+        ...$activeRound, 'closed_at' => '2026-12-07 10:00:00',
+    ]);
+
+    $order = [
+        'simulation_session_id' => $activeId,
+        'symbol' => 'BTCEUR',
+        'timeframe' => '1h',
+        'side' => 'buy',
+        'quantity' => '0.001000000000',
+        'price_eur' => '60000.000000000000',
+        'total_eur' => '60.00',
+        'market_at' => '2024-08-04 23:00:00',
+        'executed_at' => '2026-12-08 10:00:00',
+    ];
+
+    $activeOrders = [];
+    for ($index = 0; $index < 11; $index++) {
+        $activeOrders[] = DB::table('orders')->insertGetId([
+            ...$order, 'client_order_id' => (string) Str::uuid(),
+        ]);
+    }
+
+    DB::table('orders')->insert([
+        ...$order,
+        'simulation_session_id' => $previousId,
+        'client_order_id' => (string) Str::uuid(),
+        'executed_at' => '2026-12-08 11:00:00',
+    ]);
+
+    $this->get(route('market.history'))->assertInertia(fn (Assert $page) => $page
+        ->where('replaySessionId', $activeId)
+        ->has('replayAccount.orders', 10)
+        ->where('replayAccount.orders.0.id', $activeOrders[10])
+        ->where('replayAccount.orders.9.id', $activeOrders[1]));
 });

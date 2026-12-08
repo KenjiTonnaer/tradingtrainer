@@ -15,9 +15,11 @@ import type {
 } from 'lightweight-charts';
 import { useEffect, useRef, useState } from 'react';
 import { useLiveCandles } from '@/hooks/use-live-candles';
+import { RecentReplayOrders } from '@/components/recent-replay-orders';
 import { ReplayOrderForm } from '@/components/replay-order-form';
 import { useMarketReplay } from '@/hooks/use-market-replay';
 import { replaySpeeds, toClosingPrices } from '@/lib/market-chart';
+import type { ReplayAccount } from '@/lib/replay-order';
 import { home } from '@/routes';
 import {
     history as marketHistory,
@@ -38,6 +40,7 @@ type ChartProps = {
     isReplay: boolean;
     localDemoActive: boolean;
     replaySessionId: number | null;
+    replayAccount: ReplayAccount | null;
 };
 
 const chartOptionClassName =
@@ -321,7 +324,7 @@ export default function MarketChart(props: ChartProps) {
         <MarketChartView
             key={
                 props.isReplay
-                    ? `${props.selectedPair}:${props.selectedTimeframe}`
+                    ? `${props.selectedPair}:${props.selectedTimeframe}:${props.replaySessionId}`
                     : 'live'
             }
             {...props}
@@ -340,7 +343,17 @@ function MarketChartView({
     isReplay,
     localDemoActive,
     replaySessionId,
+    replayAccount,
 }: ChartProps) {
+    const [accountUpdate, setAccountUpdate] = useState<{
+        source: ReplayAccount | null;
+        value: ReplayAccount | null;
+    } | null>(null);
+    const account =
+        accountUpdate?.source === replayAccount
+            ? accountUpdate.value
+            : replayAccount;
+    const showOrders = replaySessionId !== null && account !== null;
     const chartContainer = useRef<HTMLDivElement>(null);
     const chartInstance = useRef<{
         chart: IChartApi;
@@ -703,7 +716,7 @@ function MarketChartView({
 
                 <div
                     className={
-                        replaySessionId !== null
+                        showOrders
                             ? 'grid gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]'
                             : undefined
                     }
@@ -836,18 +849,33 @@ function MarketChartView({
                             </div>
                         )}
                     </section>
-                    {replaySessionId !== null && (
-                        <ReplayOrderForm
-                            sessionId={replaySessionId}
-                            pair={selectedPair}
-                            pairLabel={pairLabel}
-                            timeframe={selectedTimeframe}
-                            replayTime={replay.currentTime}
-                            closingPrice={
-                                replay.period?.closingPrices[
-                                    replay.candles.length - 1
-                                ] ?? null
-                            }
+                    {showOrders && (
+                        <div className="xl:row-span-2">
+                            <ReplayOrderForm
+                                sessionId={replaySessionId}
+                                account={account}
+                                onAccountUpdated={(value) =>
+                                    setAccountUpdate({
+                                        source: replayAccount,
+                                        value,
+                                    })
+                                }
+                                pair={selectedPair}
+                                pairLabel={pairLabel}
+                                timeframe={selectedTimeframe}
+                                replayTime={replay.currentTime}
+                                closingPrice={
+                                    replay.period?.closingPrices[
+                                        replay.candles.length - 1
+                                    ] ?? null
+                                }
+                            />
+                        </div>
+                    )}
+                    {showOrders && (
+                        <RecentReplayOrders
+                            orders={account.orders}
+                            pairs={pairs}
                         />
                     )}
                 </div>
