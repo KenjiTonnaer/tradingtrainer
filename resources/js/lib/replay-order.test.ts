@@ -23,6 +23,10 @@ describe('replay order preview', () => {
         });
         expect(formatOrderDecimal(16_666_666n, 12, 0)).toBe('0,000016666666');
         expect(formatOrderDecimal(100n, 2, 2)).toBe('1,00');
+        expect(formatOrderDecimal('0.001280677651', 12, 0)).toBe(
+            '0,001280677651',
+        );
+        expect(formatOrderDecimal('62.00', 2, 2)).toBe('62,00');
     });
 
     it('cannot quote an order when no coin quantity can be bought', () => {

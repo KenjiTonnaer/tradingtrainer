@@ -20,7 +20,15 @@ type OrderRequest = {
     replay_time: number;
 };
 
-type OrderResponse = { order: { side: Side } };
+type OrderResponse = {
+    order: { side: Side; quantity: string; total_eur: string };
+};
+
+const candleCloseTime = new Intl.DateTimeFormat('nl-NL', {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'Europe/Amsterdam',
+});
 
 function createClientOrderId() {
     // getRandomValues is also available on the local HTTP demo domain.
@@ -51,6 +59,8 @@ export function ReplayOrderForm({
     closingPrice: string | null;
 }) {
     const amountId = useId();
+    const amountErrorId = amountId + '-error';
+    const coin = pairLabel.split('/')[0];
     const [side, setSide] = useState<Side>('buy');
     const [input, setInput] = useState('');
     const [pending, setPending] = useState<{
@@ -59,13 +69,22 @@ export function ReplayOrderForm({
     } | null>(null);
     const [feedback, setFeedback] = useState<{
         text: string;
-        error: boolean;
+        kind: 'success' | 'amount' | 'request';
     } | null>(null);
     const inFlight = useRef(false);
     const form = useHttp<OrderRequest, OrderResponse>();
     const amount = pending?.request.amount ?? normalizeOrderAmount(input);
     const price = pending?.closingPrice ?? closingPrice;
+    const quoteTime = pending?.request.replay_time ?? replayTime;
     const preview = amount && price ? previewReplayOrder(amount, price) : null;
+    const amountError =
+        feedback?.kind === 'amount'
+            ? feedback.text
+            : input.trim() && !amount
+              ? 'Vul een positief bedrag in met maximaal twee decimalen.'
+              : amount && price && !preview
+                ? 'Dit bedrag is te klein voor deze order.'
+                : null;
 
     async function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -100,23 +119,38 @@ export function ReplayOrderForm({
         try {
             await form.post(store.url(), {
                 onSuccess: ({ order: placedOrder }) => {
+                    const quantity = formatOrderDecimal(
+                        placedOrder.quantity,
+                        12,
+                        0,
+                    );
+                    const value = formatOrderDecimal(
+                        placedOrder.total_eur,
+                        2,
+                        2,
+                    );
+                    const action =
+                        placedOrder.side === 'buy' ? 'gekocht' : 'verkocht';
+
                     setFeedback({
                         text:
-                            placedOrder.side === 'buy'
-                                ? 'Kooporder uitgevoerd.'
-                                : 'Verkooporder uitgevoerd.',
-                        error: false,
+                            [quantity, coin, action, 'voor €', value].join(
+                                ' ',
+                            ) + '.',
+                        kind: 'success',
                     });
                     setPending(null);
                     setInput('');
                 },
                 onError: (errors) => {
-                    const message = Object.values(errors).flat()[0];
+                    const message =
+                        [errors.amount].flat()[0] ??
+                        Object.values(errors).flat()[0];
                     setFeedback({
                         text:
                             message ??
                             'Controleer je order en probeer het opnieuw.',
-                        error: true,
+                        kind: errors.amount ? 'amount' : 'request',
                     });
                     setPending(null);
                 },
@@ -124,13 +158,13 @@ export function ReplayOrderForm({
                     if (response.status === 404 || response.status === 419) {
                         setFeedback({
                             text: 'Open de lokale demo opnieuw om een order te plaatsen.',
-                            error: true,
+                            kind: 'request',
                         });
                         setPending(null);
                     } else {
                         setFeedback({
                             text: 'De order kon niet worden bevestigd. Probeer dezelfde order opnieuw.',
-                            error: true,
+                            kind: 'request',
                         });
                     }
 
@@ -139,7 +173,7 @@ export function ReplayOrderForm({
                 onNetworkError: () => {
                     setFeedback({
                         text: 'Verbinding weggevallen. Probeer dezelfde order opnieuw.',
-                        error: true,
+                        kind: 'request',
                     });
 
                     return false;
@@ -151,8 +185,6 @@ export function ReplayOrderForm({
             inFlight.current = false;
         }
     }
-
-    const coin = pairLabel.split('/')[0];
 
     return (
         <section
@@ -192,28 +224,56 @@ export function ReplayOrderForm({
                     <label htmlFor={amountId} className="text-sm font-medium">
                         Bedrag in euro
                     </label>
-                    <input
-                        id={amountId}
-                        type="text"
-                        inputMode="decimal"
-                        value={input}
-                        placeholder="0,00"
-                        disabled={pending !== null}
-                        aria-invalid={input.trim() !== '' && !amount}
-                        onChange={(event) => {
-                            setInput(event.target.value);
-                            setFeedback(null);
-                        }}
-                        className="mt-1 w-full rounded-lg border border-[#40546d] bg-[#152438] px-3 py-2 outline-offset-2 focus-visible:outline-2 focus-visible:outline-[#a6ceff]"
-                    />
+                    <div className="relative mt-1">
+                        <input
+                            id={amountId}
+                            type="text"
+                            inputMode="decimal"
+                            value={input}
+                            placeholder="0,00"
+                            disabled={pending !== null}
+                            aria-invalid={amountError !== null}
+                            aria-describedby={
+                                amountError ? amountErrorId : undefined
+                            }
+                            onChange={(event) => {
+                                setInput(event.target.value);
+                                setFeedback(null);
+                            }}
+                            className="w-full rounded-lg border border-[#40546d] bg-[#152438] py-2 pr-16 pl-3 outline-offset-2 focus-visible:outline-2 focus-visible:outline-[#a6ceff] aria-invalid:border-[#ffc784]"
+                        />
+                        <span
+                            aria-hidden="true"
+                            className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-[#a9bbd1]"
+                        >
+                            EUR
+                        </span>
+                    </div>
+                    {amountError && (
+                        <p
+                            id={amountErrorId}
+                            role="alert"
+                            className="mt-2 text-sm text-[#ffc784]"
+                        >
+                            {amountError}
+                        </p>
+                    )}
                 </div>
-                {preview ? (
-                    <dl className="space-y-2 border-t border-[#2b3d54] pt-3 text-sm tabular-nums">
+                <div className="space-y-2 border-t border-[#2b3d54] pt-3">
+                    <h3 className="text-sm font-semibold">Ordervoorbeeld</h3>
+                    <dl className="space-y-2 text-sm tabular-nums">
                         <div className="flex flex-wrap justify-between gap-x-3">
-                            <dt className="text-[#a9bbd1]">Aantal coins</dt>
+                            <dt className="text-[#a9bbd1]">Hoeveelheid</dt>
                             <dd>
-                                {formatOrderDecimal(preview.quantity, 12, 0)}{' '}
-                                {coin}
+                                {preview
+                                    ? formatOrderDecimal(
+                                          preview.quantity,
+                                          12,
+                                          0,
+                                      ) +
+                                      ' ' +
+                                      coin
+                                    : '–'}
                             </dd>
                         </div>
                         <div className="flex flex-wrap justify-between gap-x-3">
@@ -221,23 +281,35 @@ export function ReplayOrderForm({
                                 Slotkoers per {coin}
                             </dt>
                             <dd>
-                                € {formatOrderDecimal(preview.price, 12, 2)}
+                                {preview
+                                    ? '€ ' +
+                                      formatOrderDecimal(preview.price, 12, 2)
+                                    : '–'}
                             </dd>
                         </div>
                         <div className="flex flex-wrap justify-between gap-x-3 font-medium">
                             <dt>Orderwaarde</dt>
-                            <dd>€ {formatOrderDecimal(preview.total, 2, 2)}</dd>
+                            <dd>
+                                {preview
+                                    ? '€ ' +
+                                      formatOrderDecimal(preview.total, 2, 2)
+                                    : '–'}
+                            </dd>
                         </div>
                     </dl>
-                ) : (
-                    <p className="text-sm text-[#a9bbd1]">
-                        {!closingPrice
-                            ? 'Wacht op de eerste afgeronde candle.'
-                            : amount
-                              ? 'Dit bedrag is te klein voor deze order.'
-                              : 'Vul een positief bedrag in met maximaal twee decimalen.'}
-                    </p>
-                )}
+                    {price && quoteTime !== null && (
+                        <p className="text-xs text-[#a9bbd1]">
+                            Laatste candle gesloten om{' '}
+                            <time
+                                dateTime={new Date(
+                                    quoteTime * 1_000,
+                                ).toISOString()}
+                            >
+                                {candleCloseTime.format(quoteTime * 1_000)}
+                            </time>
+                        </p>
+                    )}
+                </div>
                 <button
                     type="submit"
                     disabled={!preview || form.processing}
@@ -248,18 +320,27 @@ export function ReplayOrderForm({
                         : pending
                           ? 'Dezelfde order opnieuw proberen'
                           : side === 'buy'
-                            ? 'Kooporder plaatsen'
-                            : 'Verkooporder plaatsen'}
+                            ? 'Koop ' + coin
+                            : 'Verkoop ' + coin}
                 </button>
-                {feedback && (
-                    <p
-                        role={feedback.error ? 'alert' : 'status'}
-                        className={
-                            feedback.error
-                                ? 'text-sm text-[#ffc784]'
-                                : 'text-sm text-[#a6ceff]'
-                        }
+                {!closingPrice && (
+                    <p className="text-sm text-[#a9bbd1]">
+                        Handelen kan zodra de eerste candle is afgerond.
+                    </p>
+                )}
+                {feedback?.kind === 'success' && (
+                    <div
+                        role="status"
+                        className="rounded-lg border border-[#40546d] bg-[#152438] p-3 text-sm"
                     >
+                        <p className="font-medium text-[#a6ceff]">
+                            Order uitgevoerd
+                        </p>
+                        <p className="mt-1">{feedback.text}</p>
+                    </div>
+                )}
+                {feedback?.kind === 'request' && (
+                    <p role="alert" className="text-sm text-[#ffc784]">
                         {feedback.text}
                     </p>
                 )}
