@@ -1,0 +1,72 @@
+name: Verify demo storage on MariaDB
+
+on:
+  push:
+    branches:
+      - verify-demo-storage-mariadb
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:11.4.14
+        env:
+          MARIADB_DATABASE: tradingtrainer_pr34
+          MARIADB_USER: tradingtrainer
+          MARIADB_PASSWORD: ephemeral-runner-password
+          MARIADB_RANDOM_ROOT_PASSWORD: '1'
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      APP_ENV: testing
+      DB_CONNECTION: mariadb
+      DB_HOST: 127.0.0.1
+      DB_PORT: ${{ job.services.mariadb.ports[3306] }}
+      DB_DATABASE: tradingtrainer_pr34
+      DB_USERNAME: tradingtrainer
+      DB_PASSWORD: ephemeral-runner-password
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: '8.5'
+          tools: composer:v2
+          extensions: pdo_mysql
+          coverage: none
+
+      - name: Install dependencies
+        run: |
+          composer install --no-interaction --prefer-dist
+          cp .env.example .env
+          php artisan key:generate --no-interaction
+
+      - name: Migrate, seed twice and check storage
+        env:
+          DB_CONTAINER: ${{ job.services.mariadb.id }}
+        run: |
+          php artisan migrate --no-interaction
+          php artisan db:seed --class=TradingDemoSeeder --no-interaction
+          php artisan db:seed --class=TradingDemoSeeder --no-interaction
+          docker exec "$DB_CONTAINER" mariadb --user=tradingtrainer --password="$DB_PASSWORD" tradingtrainer_pr34 --execute='SELECT VERSION() AS server_version, DATABASE() AS selected_database; SELECT COUNT(*) AS rounds, MIN(starting_balance_eur) AS starting_balance, MIN(cash_balance_eur) AS cash_balance FROM simulation_sessions; SELECT COUNT(*) AS holdings FROM holdings; SELECT COUNT(*) AS orders FROM orders;'
+          php artisan migrate:rollback --step=3 --no-interaction
+          php artisan migrate --no-interaction
+
+      - name: Run existing seeder tests on MariaDB
+        run: |
+          sed -e 's/value="sqlite"/value="mariadb"/' -e 's/value=":memory:"/value="tradingtrainer_pr34"/' phpunit.xml > phpunit.mariadb.xml
+          vendor/bin/pest --configuration phpunit.mariadb.xml tests/Feature/TradingDemoSeederTest.php --compact
