@@ -1,4 +1,4 @@
-import { Head, Link } from '@inertiajs/react';
+import { Form, Head, Link } from '@inertiajs/react';
 import {
     CandlestickSeries,
     ColorType,
@@ -26,6 +26,7 @@ import {
     latestTrade as marketLatestTrade,
     trading as marketTrading,
 } from '@/routes/market';
+import { store as restartReplaySession } from '@/routes/market/replay-sessions';
 
 type LatestTrade = { price: number; time: number };
 
@@ -244,10 +245,21 @@ function MarketQuote({
 
 function ReplayControls({
     replay,
+    sessionId,
+    market,
 }: {
     replay: ReturnType<typeof useMarketReplay>;
+    sessionId: number | null;
+    market: { pair: string; timeframe: string };
 }) {
     const { period, isFinished, isPlaying, isPaused, speed } = replay;
+    const [restartFailed, setRestartFailed] = useState(false);
+
+    function showRestartError() {
+        setRestartFailed(true);
+
+        return false;
+    }
 
     if (!period) {
         return null;
@@ -314,7 +326,61 @@ function ReplayControls({
                 <p role="status" className="text-sm text-[#a6ceff] sm:ml-auto">
                     {playbackStatus}
                 </p>
+                {sessionId !== null && (
+                    <Form
+                        action={restartReplaySession()}
+                        options={{ replace: true, preserveScroll: true }}
+                        onStart={() => setRestartFailed(false)}
+                        onError={showRestartError}
+                        onHttpException={showRestartError}
+                        onNetworkError={showRestartError}
+                    >
+                        {({ processing }) => (
+                            <>
+                                <input
+                                    type="hidden"
+                                    name="session_id"
+                                    value={sessionId}
+                                />
+                                <input
+                                    type="hidden"
+                                    name="pair"
+                                    value={market.pair}
+                                />
+                                <input
+                                    type="hidden"
+                                    name="timeframe"
+                                    value={market.timeframe}
+                                />
+                                <button
+                                    type="submit"
+                                    aria-describedby="new-replay-description"
+                                    disabled={processing}
+                                    className="min-h-9 cursor-pointer rounded-md border border-[#3b506b] px-3 py-2 text-sm font-semibold text-[#d3e3f9] hover:bg-[#20334d] disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                    {processing
+                                        ? 'Nieuwe test klaarzetten…'
+                                        : 'Nieuwe test'}
+                                </button>
+                            </>
+                        )}
+                    </Form>
+                )}
             </div>
+            {sessionId !== null && (
+                <p
+                    id="new-replay-description"
+                    className="mt-2 text-xs text-[#a9bbd1]"
+                >
+                    Dezelfde 24 uur met een nieuw startsaldo en 0 coins. Eerdere
+                    orders blijven bewaard.
+                </p>
+            )}
+            {restartFailed && (
+                <p role="alert" className="mt-2 text-sm text-red-300">
+                    De nieuwe test kon niet worden geladen. Probeer het opnieuw.
+                </p>
+            )}
         </section>
     );
 }
@@ -644,7 +710,13 @@ function MarketChartView({
                     )}
                 </div>
 
-                {isReplay && <ReplayControls replay={replay} />}
+                {isReplay && (
+                    <ReplayControls
+                        replay={replay}
+                        sessionId={replaySessionId}
+                        market={selectedMarket}
+                    />
+                )}
 
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <nav
