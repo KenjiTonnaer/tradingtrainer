@@ -12,6 +12,8 @@ final class TradingDemo
 
     public const string SESSION_KEY = 'trading_demo_user_id';
 
+    private const string STARTING_BALANCE_EUR = '10000.00';
+
     public static function isAvailable(Request $request): bool
     {
         return app()->environment('local')
@@ -37,6 +39,42 @@ final class TradingDemo
             ->value('id');
 
         return $id === null ? null : (int) $id;
+    }
+
+    public static function createSession(int $userId): void
+    {
+        [$marketStart, $marketEnd] = ReplayPeriod::bounds();
+        $now = now('UTC');
+
+        DB::table('simulation_sessions')->insert([
+            'user_id' => $userId,
+            'starting_balance_eur' => self::STARTING_BALANCE_EUR,
+            'cash_balance_eur' => self::STARTING_BALANCE_EUR,
+            'market_start_at' => $marketStart,
+            'market_end_at' => $marketEnd,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+    }
+
+    public static function restartSession(int $userId, int $sessionId): void
+    {
+        DB::transaction(function () use ($userId, $sessionId): void {
+            User::query()->lockForUpdate()->findOrFail($userId);
+
+            $sessions = DB::table('simulation_sessions')->where('user_id', $userId)->where('id', $sessionId);
+            $session = (clone $sessions)->lockForUpdate()->first(['closed_at']);
+            abort_if($session === null, 404);
+
+            // A retry for a closed round should leave the new round intact.
+            if ($session->closed_at !== null) {
+                return;
+            }
+
+            $now = now('UTC');
+            $sessions->update(['closed_at' => $now, 'updated_at' => $now]);
+            self::createSession($userId);
+        }, attempts: 3);
     }
 
     public static function isActive(Request $request): bool
