@@ -13,44 +13,44 @@ TradingTrainer is een lokaal oefenproject voor virtuele cryptohandel. Je bekijkt
 
 1. Open PowerShell. Kloon het project naar de standaardmap van Herd en installeer de PHP-pakketten.
 
-   ```powershell
-   Set-Location "$env:USERPROFILE\Herd"
-   git clone https://github.com/KenjiTonnaer/tradingtrainer.git
-   Set-Location tradingtrainer
-   Copy-Item .env.example .env
-   composer install
-   php artisan key:generate
-   ```
+    ```powershell
+    Set-Location "$env:USERPROFILE\Herd"
+    git clone https://github.com/KenjiTonnaer/tradingtrainer.git
+    Set-Location tradingtrainer
+    Copy-Item .env.example .env
+    composer install
+    php artisan key:generate
+    ```
 
 2. Maak bij een eerste installatie een lege MariaDB-database aan. Voer dit uit in je MariaDB-client.
 
-   ```sql
-   CREATE DATABASE IF NOT EXISTS tradingtrainer
-       CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-   ```
+    ```sql
+    CREATE DATABASE IF NOT EXISTS tradingtrainer
+        CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+    ```
 
-   Pas in `.env` de onderstaande regels aan. Gebruik de gebruikersnaam en het wachtwoord van je lokale MariaDB-server. Pas de poort aan als je installatie een andere poort gebruikt.
+    Pas in `.env` de onderstaande regels aan. Gebruik de gebruikersnaam en het wachtwoord van je lokale MariaDB-server. Pas de poort aan als je installatie een andere poort gebruikt.
 
-   ```dotenv
-   APP_NAME=TradingTrainer
-   APP_ENV=local
-   APP_URL=http://tradingtrainer.test
-   DB_CONNECTION=mariadb
-   DB_HOST=127.0.0.1
-   DB_PORT=3306
-   DB_DATABASE=tradingtrainer
-   DB_USERNAME=je_mariadb_gebruiker
-   DB_PASSWORD=je_mariadb_wachtwoord
-   ```
+    ```dotenv
+    APP_NAME=TradingTrainer
+    APP_ENV=local
+    APP_URL=http://tradingtrainer.test
+    DB_CONNECTION=mariadb
+    DB_HOST=127.0.0.1
+    DB_PORT=3306
+    DB_DATABASE=tradingtrainer
+    DB_USERNAME=je_mariadb_gebruiker
+    DB_PASSWORD=je_mariadb_wachtwoord
+    ```
 
 3. Maak de tabellen en de eerste oefenronde aan. Installeer daarna de JavaScript-pakketten en maak de productieversie van de interface (build).
 
-   ```powershell
-   php artisan migrate
-   php artisan db:seed --class=TradingDemoSeeder
-   npm ci
-   npm run build
-   ```
+    ```powershell
+    php artisan migrate
+    php artisan db:seed --class=TradingDemoSeeder
+    npm ci
+    npm run build
+    ```
 
 4. Open [tradingtrainer.test](http://tradingtrainer.test) terwijl Herd draait. Controleer in Herd onder **Sites** of het domein naar de map van deze checkout wijst. Klik op **Start de lokale demo**. De eerste oefenronde begint met € 10.000,00 en nul coins. Als je al een oefenronde hebt, start je via **Historische data → Nieuwe test** opnieuw met dat saldo. De orders van eerdere rondes blijven bewaard.
 
