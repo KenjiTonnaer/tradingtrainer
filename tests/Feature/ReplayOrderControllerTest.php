@@ -43,8 +43,10 @@ test('buys and sells at the last completed candle and stores the changes togethe
     $this->withoutVite()->freezeTime();
     Inertia::disableSsr();
 
+    $buyCandle = [1_722_808_800_000, '59000.00', '61000.00', '58000.00', '60000.00', '1.0', 1_722_812_399_999, '50000', 1, '1.0', '50000', '0'];
+
     Http::fake([
-        'https://data-api.binance.vision/api/v3/klines?symbol=BTCEUR&interval=1h&limit=1&startTime=1722808800000&endTime=1722812399999' => Http::response([orderCandle(1_722_808_800_000, '60000.00000000')]),
+        'https://data-api.binance.vision/api/v3/klines?symbol=BTCEUR&interval=1h&limit=1&startTime=1722808800000&endTime=1722812399999' => Http::response([$buyCandle]),
         'https://data-api.binance.vision/api/v3/klines?symbol=BTCEUR&interval=1h&limit=1&startTime=1722812400000&endTime=1722815999999' => Http::response([orderCandle(1_722_812_400_000, '62000.00000000')]),
     ]);
     $payload = demoOrderPayload();
@@ -59,6 +61,16 @@ test('buys and sells at the last completed candle and stores the changes togethe
         ->assertJsonPath('account.heldQuantity', '0.002000000000')
         ->assertJsonPath('account.orders.0.side', 'buy');
     $this->assertDatabaseHas('simulation_sessions', ['id' => $payload['session_id'], 'cash_balance_eur' => '9880.00']);
+    $this->assertDatabaseHas('holdings', ['simulation_session_id' => $payload['session_id'], 'symbol' => 'BTCEUR', 'quantity' => '0.002000000000']);
+    $this->assertDatabaseHas('orders', [
+        'simulation_session_id' => $payload['session_id'],
+        'client_order_id' => $payload['client_order_id'],
+        'side' => 'buy',
+        'quantity' => '0.002000000000',
+        'price_eur' => '60000.000000000000',
+        'total_eur' => '120.00',
+        'market_at' => '2024-08-04 23:00:00',
+    ]);
 
     $sale = [
         ...$payload,
@@ -93,7 +105,15 @@ test('buys and sells at the last completed candle and stores the changes togethe
             ->where('replayAccount.orders', $account['orders']));
 
     $this->assertDatabaseHas('holdings', ['simulation_session_id' => $payload['session_id'], 'symbol' => 'BTCEUR', 'quantity' => '0.001']);
-    $this->assertDatabaseHas('orders', ['client_order_id' => $sale['client_order_id'], 'side' => 'sell', 'market_at' => '2024-08-05 00:00:00']);
+    $this->assertDatabaseHas('orders', [
+        'simulation_session_id' => $payload['session_id'],
+        'client_order_id' => $sale['client_order_id'],
+        'side' => 'sell',
+        'quantity' => '0.001000000000',
+        'price_eur' => '62000.000000000000',
+        'total_eur' => '62.00',
+        'market_at' => '2024-08-05 00:00:00',
+    ]);
     $this->assertDatabaseHas('simulation_sessions', ['id' => $payload['session_id'], 'cash_balance_eur' => '9942.00']);
     $this->assertDatabaseCount('orders', 2);
     Http::assertSentCount(2);
@@ -130,6 +150,40 @@ test('rejects orders above the available balance or holdings without changing th
 })->with([
     'too little cash' => ['buy', '10000.01', 'Je hebt te weinig eurosaldo voor deze kooporder.'],
     'too few coins' => ['sell', '1.00', 'Je hebt te weinig coins voor deze verkooporder.'],
+]);
+
+test('returns 422 for oversized orders and preserves an existing trade', function (string $side, string $amount, string $message) {
+    Http::fake([
+        'https://data-api.binance.vision/api/v3/klines?symbol=BTCEUR&interval=1h&limit=1&startTime=1722808800000&endTime=1722812399999' => Http::response([orderCandle(1_722_808_800_000, '60000.00000000')]),
+    ]);
+    $purchase = demoOrderPayload();
+    $url = route('market.replay-orders.store');
+    $this->postJson($url, $purchase)->assertOk();
+
+    $this->postJson($url, [
+        ...$purchase,
+        'client_order_id' => '50aa1413-21be-4125-8e17-ab2d712494cf',
+        'side' => $side,
+        'amount' => $amount,
+    ])->assertUnprocessable()->assertJsonPath('errors.amount.0', $message);
+
+    $this->assertDatabaseHas('simulation_sessions', ['id' => $purchase['session_id'], 'cash_balance_eur' => '9880.00']);
+    $this->assertDatabaseCount('holdings', 1);
+    $this->assertDatabaseHas('holdings', ['simulation_session_id' => $purchase['session_id'], 'symbol' => 'BTCEUR', 'quantity' => '0.002000000000']);
+    $this->assertDatabaseCount('orders', 1);
+    $this->assertDatabaseHas('orders', [
+        'simulation_session_id' => $purchase['session_id'],
+        'client_order_id' => $purchase['client_order_id'],
+        'side' => 'buy',
+        'quantity' => '0.002000000000',
+        'price_eur' => '60000.000000000000',
+        'total_eur' => '120.00',
+        'market_at' => '2024-08-04 23:00:00',
+    ]);
+    Http::assertSentCount(2);
+})->with([
+    'one cent above the remaining cash' => ['buy', '9880.01', 'Je hebt te weinig eurosaldo voor deze kooporder.'],
+    'one cent above the value of the remaining coins' => ['sell', '120.01', 'Je hebt te weinig coins voor deze verkooporder.'],
 ]);
 
 test('rejects invalid amounts and times before looking up the historical price', function (string $field, string|int $value) {
